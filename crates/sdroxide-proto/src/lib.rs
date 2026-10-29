@@ -1613,7 +1613,12 @@ use sdroxide_types::{
 /// v187: a band-plan sub-segment carries an optional `label` (the operator's
 /// own name for it on the waterfall strip), so the `band_plan` in
 /// `StationConfig` changes layout and both ends have to agree.
-pub const PROTO_VERSION: u16 = 187;
+///
+/// v188: a full-duplex PlutoSDR can mute the speakers through an over.
+/// [`sdroxide_types::PlutoConfig`] gains `mute_on_tx` after `full_duplex`, so
+/// a v187 peer reads the radio configuration, which rides both a command and
+/// an event, out of step.
+pub const PROTO_VERSION: u16 = 188;
 const VERSION_BYTE: u8 = 0x12;
 
 #[derive(Debug, thiserror::Error)]
