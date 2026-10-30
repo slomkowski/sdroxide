@@ -1618,7 +1618,10 @@ use sdroxide_types::{
 /// [`sdroxide_types::PlutoConfig`] gains `mute_on_tx` after `full_duplex`, so
 /// a v187 peer reads the radio configuration, which rides both a command and
 /// an event, out of step.
-pub const PROTO_VERSION: u16 = 188;
+///
+/// v189: `DigiConfig.hold_when_dx_busy`, appended — switches off the FT8/FT4
+/// stand-down when the station we call is heard working someone else.
+pub const PROTO_VERSION: u16 = 189;
 const VERSION_BYTE: u8 = 0x12;
 
 #[derive(Debug, thiserror::Error)]

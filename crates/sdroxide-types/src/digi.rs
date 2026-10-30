@@ -2220,6 +2220,11 @@ pub struct DigiConfig {
     /// remember to change it.
     #[serde(default)]
     pub wavelog_station_id: u32,
+    /// FT8/FT4: stop calling a station once it is heard working someone
+    /// else, and wait for its next CQ before carrying on. On by default; off
+    /// keeps sending the current message regardless, for a band where the
+    /// station may well be answering several callers in turn.
+    pub hold_when_dx_busy: bool,
 }
 
 fn cw_default_tx_idle_s() -> f32 {
@@ -2464,6 +2469,7 @@ impl Default for DigiConfig {
             fsk441_period: crate::Fsk441Period::P30,
             ft8_depth: Ft8Depth::default(),
             wavelog_station_id: 0,
+            hold_when_dx_busy: true,
         }
     }
 }
