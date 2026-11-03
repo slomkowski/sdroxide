@@ -295,6 +295,25 @@ pub trait IqSource: Send {
     /// Not an assertion: what comes back is adopted. Free on a front end with
     /// nothing to ask.
     fn reread_rx_antenna(&mut self) {}
+    /// Whether this radio has a built-in antenna tuner sdroxide can drive, and
+    /// what it is doing.
+    ///
+    /// `None` — the default — where it has none, or has not said yet. `Some`
+    /// becomes `DeviceCaps::has_atu` and `RadioState::atu`, the same way
+    /// [`Self::rx_antenna`] becomes its pair. Asked on every pass of the engine
+    /// loop, so it must not allocate or block.
+    fn atu(&self) -> Option<sdroxide_types::AtuState> {
+        None
+    }
+    /// Start a tune. The radio keys its own carrier for it; sdroxide transmits
+    /// nothing.
+    fn atu_tune(&mut self) -> Result<()> {
+        Ok(())
+    }
+    /// Take the tuner out of circuit.
+    fn atu_bypass(&mut self) -> Result<()> {
+        Ok(())
+    }
     /// Whether the receive port is the source's own to decide, so a remembered
     /// one must not be restored over the top of it.
     ///
@@ -1004,13 +1023,19 @@ impl ConvertedSource {
     }
 
     /// A station with more than one box in front of it — see [`ConverterPlan`].
-    pub fn with_plan(inner: Box<dyn IqSource>, plan: ConverterPlan) -> Self {
+    pub fn with_plan(mut inner: Box<dyn IqSource>, plan: ConverterPlan) -> Self {
         // Seeded by working *backwards* from where the front end already is.
         // Nothing has told us a dial yet, and the first thing the engine does
         // is read `center_hz()` — so a source that started on a transverter's
         // I.F. has to say so, or the radio comes up on 28 MHz having been
         // opened for 144.
         let step = plan.step_from_hardware(inner.center_hz());
+        // The band decoder follows the dial too, and until a retune it would
+        // otherwise be left on the I.F. (#444).
+        if !step.is_identity() {
+            let dial = inner.center_hz() - step.rx_offset_hz;
+            inner.set_dial_hz(dial);
+        }
         ConvertedSource { inner, plan, step }
     }
 
@@ -1499,6 +1524,17 @@ impl IqSource for ConvertedSource {
     }
     fn reread_rx_antenna(&mut self) {
         self.inner.reread_rx_antenna();
+    }
+    /// The tuner sits between the radio and its aerial, behind any converter
+    /// on the receive side, so it is the inner radio's.
+    fn atu(&self) -> Option<sdroxide_types::AtuState> {
+        self.inner.atu()
+    }
+    fn atu_tune(&mut self) -> Result<()> {
+        self.inner.atu_tune()
+    }
+    fn atu_bypass(&mut self) -> Result<()> {
+        self.inner.atu_bypass()
     }
 
     fn owns_rx_antenna(&self) -> bool {

@@ -52,6 +52,7 @@ pub(crate) mod util;
 pub(in crate::app) mod windows;
 pub(in crate::app) mod winlink;
 
+use crate::i18n::tr;
 use std::sync::{Arc, Mutex};
 
 use eframe::egui;
@@ -133,6 +134,10 @@ pub struct SdroxideApp {
     /// Scrolling history behind the full-band strip.
     wide_wf: crate::widgets::wide_spectrum::WideWaterfall,
     meters: Option<Meters>,
+    /// The last SWR the radio reported while on the air — kept after the over
+    /// ends, so the tune box can still show what the antenna was matched to.
+    /// Cleared when a different radio is connected.
+    last_swr: Option<f32>,
     memories: Vec<MemoryChannel>,
     mem_folders: Vec<MemoryFolder>,
     /// The scanner's settings, mirrored from the engine and edited in place —
@@ -161,6 +166,11 @@ pub struct SdroxideApp {
     /// this controller has no connection to redial.
     retry_at: Option<f64>,
     retry_backoff: f64,
+    /// The redial is held rather than armed: the connection was refused for a
+    /// certificate nothing trusts, and dialling again would only be refused
+    /// again. Released by the operator trusting it — here, or on another tab
+    /// of the same station — or pressing Reconnect. See [`Self::arm_retry`].
+    cert_hold: bool,
     /// Persistent, non-fatal operator notice (e.g. radio audio input
     /// unavailable / mono card selected for IQ). Shown as a warning banner.
     radio_notice: Option<String>,
@@ -294,6 +304,11 @@ pub struct SdroxideApp {
     /// factor, for the same reason — and so the zoom is left alone in between,
     /// where it belongs to egui's own ctrl+plus / ctrl+minus.
     applied_ui_font: sdroxide_types::FontSize,
+    /// The interface language last loaded, for the same reason: the picker in
+    /// the UI tab takes effect on the next frame. Per tab like the look, so a
+    /// second tab holding the setting from before the change does not switch
+    /// the whole window back.
+    applied_language: sdroxide_types::UiLanguage,
     /// Spoken announcements: the state machine that decides what to say, and
     /// the synthesizer that says it. Always present — switched off, it holds a
     /// null sink and costs a comparison per event.
@@ -571,6 +586,8 @@ pub struct SdroxideApp {
     mem_edit: Option<self::windows::MemoryEdit>,
     /// One-shot: focus the name field on the frame after EDT was clicked.
     mem_edit_focus: bool,
+    /// CLEAR was clicked once and asks to be clicked again (issue #755).
+    mem_clear_armed: bool,
     // Skimmer (CW etc.) spots, newest merge-by-id.
     skimmer_spots: Vec<SkimmerSpot>,
     /// Per-spot last-active timestamp (egui seconds), so a box fades out over
@@ -659,6 +676,10 @@ pub struct SdroxideApp {
     fsq_rx_images: Vec<egui::TextureHandle>,
     /// Picked-image inbox for FSQ image transmit (raw file bytes).
     fsq_img_inbox: std::sync::Arc<std::sync::Mutex<Option<Vec<u8>>>>,
+    /// VARA HF: who the panel's CONNECT button calls.
+    vara_target: String,
+    /// VARA HF: the line being typed to the connected station.
+    vara_draft: String,
     /// Packet: who the terminal's CONNECT button calls.
     packet_target: String,
     /// Packet: the digipeater path typed beside it.
@@ -1226,7 +1247,7 @@ pub(crate) fn radio_name(roster: &[RadioChip], id: u32) -> String {
     roster
         .iter()
         .find(|c| c.id == id)
-        .map_or_else(|| format!("radio {}", id + 1), |c| c.display_name().to_string())
+        .map_or_else(|| tr!("app-radio", id = id + 1), |c| c.display_name().to_string())
 }
 
 /// A radio-management action requested from inside a tab (the settings
@@ -1345,6 +1366,7 @@ impl SdroxideApp {
         crate::theme::set_bandplan_colors(&ui_settings.bandplan_colors);
         crate::theme::set_map_cities(ui_settings.map_cities);
         crate::theme::set_ui_zoom(ui_settings.ui_zoom);
+        crate::i18n::set_language(ui_settings.language);
         crate::theme::apply(egui_ctx);
         // What this renderer will carry. Gathered here because it is the one
         // place that holds the render state and the controller at once, and
@@ -1387,6 +1409,7 @@ impl SdroxideApp {
             wide_frame: None,
             wide_wf: Default::default(),
             meters: None,
+            last_swr: None,
             memories: Vec::new(),
             mem_folders: Vec::new(),
             scanner: sdroxide_types::ScannerConfig::default(),
@@ -1396,6 +1419,7 @@ impl SdroxideApp {
             error: None,
             retry_at: None,
             retry_backoff: RETRY_MIN_S,
+            cert_hold: false,
             radio_notice: None,
             sent_cfg: None,
             desired_cfg: None,
@@ -1434,6 +1458,7 @@ impl SdroxideApp {
             ui_settings,
             applied_look: (ui_settings.theme, ui_settings.button_style, ui_settings.window_style),
             applied_ui_font: ui_settings.menu_font_size,
+            applied_language: ui_settings.language,
             speech: speech::SpeechRuntime::new(load_speech_settings(storage)),
             speech_voices: Vec::new(),
             alerts: alerts::AlertRuntime::station(load_alerts_settings(storage)),
@@ -1535,6 +1560,7 @@ impl SdroxideApp {
             mem_folder_focus: false,
             mem_edit: None,
             mem_edit_focus: false,
+            mem_clear_armed: false,
             skimmer_spots: Vec::new(),
             skimmer_active_at: std::collections::HashMap::new(),
             digi_decodes: Vec::new(),
@@ -1582,6 +1608,8 @@ impl SdroxideApp {
             vdl2_sort_desc: true,
             aprs_target: String::new(),
             aprs_draft: String::new(),
+            vara_target: String::new(),
+            vara_draft: String::new(),
             packet_target: String::new(),
             packet_via: String::new(),
             packet_draft: String::new(),
@@ -2064,6 +2092,13 @@ impl SdroxideApp {
         if self.retry_at.is_some() || !self.ctrl.can_reconnect() {
             return;
         }
+        // A certificate nothing vouches for is refused every time, and a tab
+        // redialling it every thirty seconds would only repaint the same
+        // refusal under the card that asks the operator about it.
+        if self.ctrl.untrusted_cert().is_some() {
+            self.cert_hold = true;
+            return;
+        }
         let stagger = 0.25 * f64::from(self.radio_id % 4);
         self.retry_at = Some(now + self.retry_backoff + stagger);
         // Charged here rather than when the attempt goes out, so the *next*
@@ -2079,6 +2114,7 @@ impl SdroxideApp {
         let now = crate::time::now_unix_f64();
         self.error = None;
         self.retry_at = None;
+        self.cert_hold = false;
         self.frame = None;
         self.wide_frame = None;
         // The new session starts on the engine's own spectrum config, not the
@@ -2094,6 +2130,17 @@ impl SdroxideApp {
         }
     }
 
+    /// Trust the certificate this connection was refused for and dial again.
+    fn trust_cert_and_reconnect(&mut self, sha256: &str) {
+        if let Err(e) = self.ctrl.trust_cert(sha256) {
+            // Still trusted for this run, only not remembered: worth saying,
+            // not worth refusing to connect over.
+            tracing::warn!("trusted certificate could not be saved: {e}");
+        }
+        self.retry_backoff = RETRY_MIN_S;
+        self.reconnect_now();
+    }
+
     /// Redial if the wait is up. Returns whether one is still pending, so the
     /// shell knows to keep asking for frames.
     ///
@@ -2101,6 +2148,14 @@ impl SdroxideApp {
     /// are behind the one being looked at, and a radio nobody is looking at has
     /// to come back on its own — there is no button there to press.
     pub(crate) fn poll_reconnect(&mut self) -> bool {
+        // Held for a certificate that has since been trusted — on another tab
+        // of the same station, most likely, since this one's own button dials
+        // straight away. A station's tabs all meet the same certificate, and
+        // the operator should have to look at it once, not once per radio.
+        if self.cert_hold && self.ctrl.untrusted_cert().is_none() {
+            self.retry_backoff = RETRY_MIN_S;
+            self.reconnect_now();
+        }
         let Some(at) = self.retry_at else { return false };
         let now = crate::time::now_unix_f64();
         // `>=` and the step-backwards guard together: this is a wall clock, and
@@ -2230,36 +2285,36 @@ impl SdroxideApp {
         Some(match caps.driver.as_str() {
             "none" => return None,
             "cat" => "CAT".into(),
-            "hpsdr" => "HPSDR".into(),
+            "hpsdr" => tr!("app-hpsdr"),
             "tci" => "TCI".into(),
             "smartsdr" => "SmartSDR".into(),
             "pluto" => "PlutoSDR".into(),
-            "rtlsdr" => "RTL-SDR".into(),
+            "rtlsdr" => tr!("app-rtl-sdr"),
             // Named apart from the USB one: on a station with both, which tab
             // is the dongle on the mast is exactly what needs telling apart.
-            "rtltcp" => "RTL-SDR (rtl_tcp)".into(),
+            "rtltcp" => tr!("app-rtl-sdr-rtl-tcp"),
             // The two SpyServer interfaces are named apart for the same
             // reason: which tab is the low-bandwidth one is the thing an
             // operator running both needs to see at a glance.
             "spyserver" => "SpyServer".into(),
-            "spyserver-vfo" => "SpyServer (VFO)".into(),
+            "spyserver-vfo" => tr!("app-spyserver-vfo"),
             "rx888" => "RX-888".into(),
             // Distinct from the `"airspy"` arm below, which is SoapySDR's
             // driver for the R2 and Mini — a different radio entirely.
-            "airspyhf" => "Airspy HF+".into(),
-            "sdrplay" => "SDRplay".into(),
+            "airspyhf" => tr!("app-airspy-hf"),
+            "sdrplay" => tr!("app-sdrplay"),
             // One tab for the whole radio on an FDM-DUO: the USB receiver, the
             // CAT link and the transmit sound card.
-            "elad" => "ELAD".into(),
+            "elad" => tr!("app-elad"),
             // A SoapySDR device reports its Soapy driver name — the most
             // specific interface name there is. The common ones get their
             // proper spelling; the list is open-ended, so anything else is
             // capitalised as-is.
             "hackrf" => "HackRF".into(),
             "lime" => "LimeSDR".into(),
-            "airspy" => "Airspy".into(),
-            "sx" => "SXceiver".into(),
-            "uhd" => "USRP".into(),
+            "airspy" => tr!("app-airspy"),
+            "sx" => tr!("app-sxceiver"),
+            "uhd" => tr!("app-usrp"),
             other => {
                 let mut c = other.chars();
                 match c.next() {

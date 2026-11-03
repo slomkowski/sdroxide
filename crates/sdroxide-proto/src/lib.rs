@@ -1614,14 +1614,26 @@ use sdroxide_types::{
 /// own name for it on the waterfall strip), so the `band_plan` in
 /// `StationConfig` changes layout and both ends have to agree.
 ///
-/// v188: a full-duplex PlutoSDR can mute the speakers through an over.
-/// [`sdroxide_types::PlutoConfig`] gains `mute_on_tx` after `full_duplex`, so
-/// a v187 peer reads the radio configuration, which rides both a command and
-/// an event, out of step.
+/// v188: a radio's built-in antenna tuner. [`sdroxide_types::Command`] gains
+/// `AtuTune` and `AtuBypass`, [`sdroxide_types::DeviceCaps`] gains `has_atu`
+/// and [`sdroxide_types::RadioState`] gains `atu`
+/// ([`sdroxide_types::AtuState`]), each on its tail. `DeviceCaps` and
+/// `RadioState` ride whole, so a v187 peer reads the extra bytes out of step.
 ///
-/// v189: `DigiConfig.hold_when_dx_busy`, appended — switches off the FT8/FT4
-/// stand-down when the station we call is heard working someone else.
-pub const PROTO_VERSION: u16 = 189;
+/// v189: [`sdroxide_types::Command`] gains `ClearMemories`, appended; a v188
+/// peer has no variant to decode it into.
+///
+/// v190: VARA HF. `Mode::VaraHf` and `WinlinkLane::Vara` are appended to their
+/// enums; [`sdroxide_types::Command`] gains the `Vara*` commands; `DigiStatus`
+/// gains `vara` (`Option<VaraStatus>`) and `DigiConfig` the `vara_*` settings,
+/// each on its tail, so a v189 peer reads digital status out of step.
+///
+/// v191 (local qo100 build): a full-duplex PlutoSDR can mute the speakers
+/// through an over — [`sdroxide_types::PlutoConfig`] gains `mute_on_tx` after
+/// `full_duplex`; and `DigiConfig.hold_when_dx_busy`, appended, switches off
+/// the FT8/FT4 stand-down when the station we call is heard working someone
+/// else.
+pub const PROTO_VERSION: u16 = 191;
 const VERSION_BYTE: u8 = 0x12;
 
 #[derive(Debug, thiserror::Error)]

@@ -1212,4 +1212,49 @@ pub enum Command {
     ///
     /// Appended for the usual reason — postcard numbers variants by position.
     SetRigPowerStep(u8),
+
+    /// Start the radio's built-in antenna tuner. The radio keys itself with a
+    /// carrier for the length of the tune and reports the outcome in
+    /// [`crate::RadioState::atu`]; nothing of sdroxide's transmit chain runs.
+    ///
+    /// Ignored where [`crate::DeviceCaps::has_atu`] is false.
+    ///
+    /// Appended for the usual reason — postcard numbers variants by position.
+    AtuTune,
+
+    /// Take the radio's built-in antenna tuner out of circuit.
+    ///
+    /// Ignored where [`crate::DeviceCaps::has_atu`] is false.
+    ///
+    /// Appended for the usual reason — postcard numbers variants by position.
+    AtuBypass,
+
+    /// Delete every memory channel at once (issue #755). Folders stay.
+    ///
+    /// One command rather than a [`Command::DeleteMemory`] per channel, which
+    /// would rewrite the file and republish the list once for each.
+    ///
+    /// Appended for the usual reason — postcard numbers variants by position.
+    ClearMemories,
+
+    /// VARA HF: call a station from the operator's panel. Refused, with a line
+    /// in the transcript, while another host (Winlink, a TCP program) holds the
+    /// modem. Appended for the usual reason.
+    VaraConnect {
+        call: String,
+    },
+    /// VARA HF: send one line to the connected station. A CR is added.
+    VaraSend {
+        text: String,
+    },
+    /// VARA HF: hang up cleanly, waiting for the far end to agree.
+    VaraDisconnect,
+    /// VARA HF: drop the link now, whoever holds the modem.
+    VaraAbort,
+    /// VARA HF: send (true) or stop (false) a tune tone for an antenna tuner.
+    VaraTune {
+        on: bool,
+    },
+    /// VARA HF: empty the panel's transcript. The link is untouched.
+    VaraTermClear,
 }

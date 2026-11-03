@@ -19,9 +19,9 @@ use sdroxide_config::BandStacks;
 use sdroxide_digi::{
     AcarsController, AprsController, AtChatController, CwController, DigiAction, DigiController,
     DigiEngine, Fsk441Controller, FsqController, Fst4Controller, HellController, Js8Controller,
-    JtController, JttyController, Msk144Controller, NavtexController, PacketController, Pi4Controller,
-    Q65Controller, RadeController, RfPaintController, RifpController, SstvController,
-    TextModemController, WefaxController, WsprController,
+    JtController, JttyController, Msk144Controller, NavtexController, PacketController,
+    Pi4Controller, Q65Controller, RadeController, RfPaintController, RifpController,
+    SstvController, TextModemController, VaraController, WefaxController, WsprController,
 };
 use sdroxide_drm::DrmDemod;
 use sdroxide_dsp::{
@@ -248,6 +248,11 @@ fn build_analyzer(
 /// How much of the transmitted audio the TX monitor draws outside audio mode
 /// (see [`Engine::make_tx_frame`]); in audio mode it is the rig's own passband.
 const TX_MONITOR_VIEW_HZ: f64 = 3500.0;
+
+/// The receive read length an ARQ mode asks for — see `Engine::rx_read_len`.
+/// Measured: a 1024-sample read on a 48 kHz CAT rig brings unkey→rx from
+/// 341 ms down to 21 ms (`tests/tx_turnaround.rs`).
+const LOW_LATENCY_READ_S: f64 = 0.02;
 
 /// The TX monitor's analyser: a window sized for the few kilohertz it shows,
 /// not the panadapter's FFT size. At 48 kHz a 131072-point window took 2.7 s
@@ -3268,6 +3273,9 @@ struct Engine {
     kiss: Option<sdroxide_kiss::KissServer>,
     /// The session end of the packet link, while a packet mode is running.
     packet_port: Option<sdroxide_ax25::PortHandle>,
+    /// The way into the VARA modem, while VARA HF is running — for the
+    /// Winlink window, which claims it as an in-process VARA host.
+    vara_port: Option<sdroxide_vara::VaraHandle>,
     /// The network-cockpit config as last persisted. The spot manager has its
     /// own copy but does not hand it back, and a remote settings dialog has to
     /// be told what this station is set to — see [`Engine::emit_station_config`].
@@ -3934,6 +3942,7 @@ fn engine_thread(
     caps.commands_squelch = source.commands_squelch();
     caps.commands_rig_power = source.commands_rig_power();
     caps.has_rx_antenna = source.rx_antenna().is_some();
+    caps.has_atu = source.atu().is_some();
     caps.wide_span_hz = source.wide_span_hz();
     // `Engine::filters_at_the_rig`, before there is an engine to ask.
     caps.agc_off_unavailable = (caps.audio_mode || caps.rx_audio_external) && source.commands_agc();
@@ -4576,6 +4585,7 @@ fn engine_thread(
         winlink: open_mailbox(&sdroxide_types::WinlinkConfig::default()),
         kiss: None,
         packet_port: None,
+        vara_port: None,
         net_cfg: sdroxide_types::NetworkConfig::default(),
         sat_cfg: sdroxide_types::SatConfig::default(),
         tle_refresh: None,
@@ -4891,6 +4901,9 @@ fn engine_thread(
         // answers once its control link has been open a round trip.
         engine.refresh_antennas();
         engine.refresh_rx_antenna();
+        // …and its tuner, which a FLEX reports in the status burst after it
+        // has connected rather than in anything the open waits for.
+        engine.refresh_atu();
         engine.refresh_receive_path();
 
         // Drive the FT8/FT4 slot machine (runs in both RX and TX). Returns
@@ -4973,7 +4986,8 @@ fn engine_thread(
                 }
             }
         } else {
-            match engine.source.read(&mut buf) {
+            let want = engine.rx_read_len(buf.len());
+            match engine.source.read(&mut buf[..want]) {
                 Ok(0) => continue, // timeout
                 Ok(n) if engine.audio_mode => {
                     lane_samples += n as u64;
@@ -6353,9 +6367,16 @@ impl Engine {
             // Power levels the rig reports (the operator moved them on the rig,
             // or these are the levels it came up with). Adopted, not overridden:
             // the rig's own setting is what the operator asked for.
+            //
+            // Not while keyed, though: the rig is then on a level this end put it
+            // on for the over (the TUNE level, or the calibrated drive), and
+            // adopting its echo as the Drive slider is what the unkey restores
+            // (#741).
             ControlUpdate::TxDrive(frac) => {
                 let frac = frac.clamp(0.0, 1.0);
-                if self.state.tx.drive != frac {
+                if self.tx_active || self.state.tx.tune {
+                    debug!("rig reported drive {frac:.2} while keyed; not adopted");
+                } else if self.state.tx.drive != frac {
                     self.state.tx.drive = frac;
                     let _ = self.event_tx.send(RadioEvent::State(self.state.clone()));
                 }
@@ -7231,6 +7252,19 @@ impl Engine {
                 Err(e) => warn!("packet callsign: {e}"),
             }
             Box::new(ctl)
+        } else if mode.is_vara() {
+            // Ahead of `is_text_modem` and the fall-through, which would each
+            // hand an ARQ link a decoder for something else. The engine keeps
+            // the handle for the Winlink window, as it does packet's port; the
+            // modem behind it goes with the controller, and a handle to it
+            // then refuses every claim.
+            //
+            // A CAT rig's sound card adds an output buffer between the last
+            // sample we hand over and the antenna that an IQ SDR does not, and
+            // the modem's turnaround timing has to know which it has.
+            let ctl = VaraController::new(self.digi_config.clone(), tap_rate, !self.audio_mode);
+            self.vara_port = Some(ctl.handle());
+            Box::new(ctl)
         } else if mode.is_rf_paint() {
             Box::new(RfPaintController::new(self.digi_config.clone(), tap_rate))
         } else if mode.is_fsq() {
@@ -7304,6 +7338,7 @@ impl Engine {
         // about to be dropped. Clear the handle first so nothing hands a
         // session a port whose other end has gone.
         self.packet_port = None;
+        self.vara_port = None;
         self.digi = Some(self.make_digi(mode, tap_rate));
         // The new controller starts at the mode's default 1500 Hz whatever the
         // last one was on, so the band's stored offset has to be applied again.
@@ -7740,6 +7775,7 @@ impl Engine {
             }
             self.digi = None;
             self.packet_port = None;
+            self.vara_port = None;
             self.channel_analyzer = None;
             self.sync_audio_tap();
             info!("digital-mode engine stopped");
@@ -9081,6 +9117,32 @@ impl Engine {
                     let _ = self.event_tx.send(RadioEvent::State(self.state.clone()));
                 }
             }
+            // The radio's own tuner. It keys its own carrier for the tune, so
+            // sdroxide's transmit chain has no part in it — and the one thing to
+            // refuse is starting it on top of an over of ours, which would hand
+            // the transmitter to the radio mid-word.
+            AtuTune => {
+                if !self.caps.has_atu {
+                    return;
+                }
+                if self.tx_active {
+                    self.notice("The tuner keys the radio itself — not while transmitting.");
+                    return;
+                }
+                if let Err(e) = self.source.atu_tune() {
+                    warn!("starting the antenna tuner: {e}");
+                    self.notice(&format!("The radio would not start its tuner: {e}"));
+                }
+            }
+            AtuBypass => {
+                if !self.caps.has_atu {
+                    return;
+                }
+                if let Err(e) = self.source.atu_bypass() {
+                    warn!("bypassing the antenna tuner: {e}");
+                    self.notice(&format!("The radio would not bypass its tuner: {e}"));
+                }
+            }
             SetAntenna { dir, name } => {
                 match dir {
                     Direction::Rx => {
@@ -9245,6 +9307,10 @@ impl Engine {
             }
             DeleteMemory(id) => {
                 self.memories.retain(|m| m.id != id);
+                self.save_memories();
+            }
+            ClearMemories => {
+                self.memories.clear();
                 self.save_memories();
             }
             EditMemory { id, name, freq_hz, mode, repeater, antenna } => {
@@ -10014,6 +10080,60 @@ impl Engine {
                 }
                 return;
             }
+            // VARA HF, from the operator's panel. As with packet, every
+            // refusal past "not in VARA HF" is written into the panel's own
+            // transcript by the controller, where the operator is looking.
+            VaraConnect { call } => {
+                match self.digi.as_mut() {
+                    Some(d) if self.state.rx[0].mode.is_vara() => d.vara_connect(call),
+                    _ => {
+                        let _ = self.event_tx.send(RadioEvent::Notice(Some(
+                            "switch the radio to VARA HF to connect".into(),
+                        )));
+                    }
+                }
+                return;
+            }
+            VaraSend { text } => {
+                if let Some(d) = self.digi.as_mut()
+                    && self.state.rx[0].mode.is_vara()
+                {
+                    d.vara_send(text);
+                }
+                return;
+            }
+            VaraDisconnect => {
+                if let Some(d) = self.digi.as_mut()
+                    && self.state.rx[0].mode.is_vara()
+                {
+                    d.vara_disconnect();
+                }
+                return;
+            }
+            VaraAbort => {
+                if let Some(d) = self.digi.as_mut()
+                    && self.state.rx[0].mode.is_vara()
+                {
+                    d.abort();
+                }
+                return;
+            }
+            VaraTune { on } => {
+                if let Some(d) = self.digi.as_mut()
+                    && self.state.rx[0].mode.is_vara()
+                {
+                    d.vara_tune(on);
+                }
+                return;
+            }
+            VaraTermClear => {
+                if let Some(d) = self.digi.as_mut()
+                    && self.state.rx[0].mode.is_vara()
+                {
+                    d.vara_term_clear();
+                }
+                return;
+            }
             PacketTermClear => {
                 if let Some(d) = self.digi.as_mut()
                     && self.state.rx[0].mode.is_packet()
@@ -10091,6 +10211,12 @@ impl Engine {
                             gateway: c.gateway.trim().to_uppercase(),
                             via: c.gateway_via.clone(),
                             baud: c.gateway_baud,
+                        }
+                    }
+                    sdroxide_types::WinlinkLane::Vara => {
+                        self.apply_gateway_channel(&c);
+                        sdroxide_winlink::WinlinkRoute::Vara {
+                            gateway: c.gateway.trim().to_uppercase(),
                         }
                     }
                 };
@@ -13344,6 +13470,14 @@ impl Engine {
             if stale {
                 wl.set_packet_port(port);
             }
+            let vara = self.vara_port.clone();
+            let stale = match (vara.as_ref(), wl.vara_port()) {
+                (Some(new), Some(held)) => !new.same_modem(held),
+                (a, b) => a.is_some() != b.is_some(),
+            };
+            if stale {
+                wl.set_vara_port(vara);
+            }
         }
         let Some(wl) = self.winlink.as_mut() else { return };
         if wl.poll() {
@@ -15034,6 +15168,37 @@ impl Engine {
         }
     }
 
+    /// Follow the radio's built-in antenna tuner: whether there is one, and
+    /// what it says it is doing. The [`Self::refresh_rx_antenna`] shape, and
+    /// for the same reason both halves move together — a client drawing the
+    /// ATU control for the first time must not show a default that only means
+    /// nothing has arrived yet.
+    fn refresh_atu(&mut self) {
+        let now = self.source.atu();
+        let mut state_changed = false;
+        if let Some(atu) = now
+            && self.state.atu != atu
+        {
+            // A failed tune is worth a sentence: the chip only stops being lit,
+            // which is easy to miss with a carrier just gone off the air.
+            if atu.status == sdroxide_types::AtuStatus::Failed
+                && self.state.atu.status != sdroxide_types::AtuStatus::Failed
+            {
+                self.notice("The antenna tuner found no match.");
+            }
+            self.state.atu = atu;
+            state_changed = true;
+        }
+        if now.is_some() != self.caps.has_atu {
+            self.caps.has_atu = now.is_some();
+            let _ = self.event_tx.send(RadioEvent::CapabilitiesUpdated(self.caps.clone()));
+            state_changed = true;
+        }
+        if state_changed {
+            let _ = self.event_tx.send(RadioEvent::State(self.state.clone()));
+        }
+    }
+
     /// Re-publish the RX gain ranges when what they depend on has moved.
     ///
     /// The same shape as [`Engine::refresh_antennas`], and there for a
@@ -16030,6 +16195,10 @@ impl Engine {
         if self.tx_active {
             let _ = self.source.tx_end();
         }
+        // Nor the old link's word that the radio was on the air by itself: the
+        // new one reports only changes, so a stale `true` would keep receive
+        // muted and transmit refused until the radio keyed again.
+        self.adopt_rig_tx(false, "a new interface");
         self.source = source;
         self.receive_mode_seen = None;
         // The old front end's pipeline went with it.
@@ -16046,6 +16215,7 @@ impl Engine {
         self.caps.commands_squelch = self.source.commands_squelch();
         self.caps.commands_rig_power = self.source.commands_rig_power();
         self.caps.has_rx_antenna = self.source.rx_antenna().is_some();
+        self.caps.has_atu = self.source.atu().is_some();
         self.caps.wide_span_hz = self.source.wide_span_hz();
         self.audio_mode = self.caps.audio_mode;
         self.caps.agc_off_unavailable = self.agc_off_unavailable();
@@ -17380,6 +17550,23 @@ impl Engine {
         self.rx_drawn_during_tx()
     }
 
+    /// How many samples the block loop asks the source for.
+    ///
+    /// The whole buffer, normally: fewer, larger reads are cheaper. An ARQ mode
+    /// asks for ~20 ms instead ([`DigiEngine::low_latency_rx`]), because a read
+    /// is as long as its samples take to arrive and the station is deaf for
+    /// all of it — on a 48 kHz sound-card rig the full buffer is 341 ms, which
+    /// starts exactly when the far end answers. Whole multiples of 256, and
+    /// never under 1024, so a USB source still gets transfer-sized reads; on a
+    /// fast IQ front end 20 ms is more than the buffer and nothing changes.
+    fn rx_read_len(&self, cap: usize) -> usize {
+        if !self.digi.as_ref().is_some_and(|d| d.low_latency_rx()) {
+            return cap;
+        }
+        let n = (self.radio_fs * LOW_LATENCY_READ_S).ceil() as usize;
+        (n.div_ceil(256) * 256).clamp(1024.min(cap), cap)
+    }
+
     /// Whether the receiver is still the picture through an over: a
     /// full-duplex I/Q source keeps being read (see
     /// [`Self::cw_monitor_drained_during_tx`]), so the panadapter shows what it
@@ -18707,6 +18894,7 @@ fn rig_mode_class(m: Mode) -> u8 {
         | Mode::RfPaint
         | Mode::Rade
         | Mode::PacketHf
+        | Mode::VaraHf
         | Mode::AtChat
         | Mode::Fsk441
         | Mode::Hfdl

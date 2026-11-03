@@ -5,6 +5,7 @@
 //! so the frame draws the newest state, and the repaint request at the end is
 //! what keeps the app idling instead of spinning when no stream is flowing.
 
+use crate::i18n::tr;
 use eframe::egui::{self, Color32, RichText};
 use sdroxide_types::{Band, Command, Mode, RadioEvent, SpectrumConfig, Spot};
 
@@ -186,6 +187,11 @@ impl eframe::App for SdroxideApp {
             crate::theme::apply_visuals(&ctx);
             ctx.request_repaint();
         }
+        if self.applied_language != self.ui_settings.language {
+            self.applied_language = self.ui_settings.language;
+            crate::i18n::set_language(self.applied_language);
+            ctx.request_repaint();
+        }
         // The panadapter and skimmer font sizes need no visuals rewrite —
         // everything they size is laid out per frame — so they are simply
         // re-stored each frame.
@@ -326,18 +332,17 @@ impl eframe::App for SdroxideApp {
                             // actually clears it in the engine.
                             if let Some(swr) = self.state.tx.swr_tripped {
                                 if ui
-                                    .button(RichText::new("Acknowledge").size(13.0))
-                                    .on_hover_text(format!(
-                                        "Re-enables transmit after {swr:.1}:1. Check the antenna \
-                                         first: if the fault is still there, the next \
-                                         transmission stops too."
+                                    .button(RichText::new(tr!("frame-acknowledge")).size(13.0))
+                                    .on_hover_text(tr!(
+                                        "frame-re-enables-transmit-after-1",
+                                        swr = format!("{:.1}", swr)
                                     ))
                                     .clicked()
                                 {
                                     cmds.push(Command::ClearSwrTrip);
                                     self.radio_notice = None;
                                 }
-                            } else if ui.small_button("Dismiss").clicked() {
+                            } else if ui.small_button(tr!("frame-dismiss")).clicked() {
                                 self.radio_notice = None;
                             }
                         });
@@ -371,19 +376,20 @@ impl eframe::App for SdroxideApp {
                     ui.horizontal_wrapped(|ui| {
                         ui.label(RichText::new("⚠").size(15.0).color(mark));
                         ui.label(
-                            RichText::new(format!(
-                                "SDRoxide {version} has been released — this is {}.",
-                                sdroxide_version::VERSION
+                            RichText::new(tr!(
+                                "frame-sdroxide-has-been-released",
+                                version = version,
+                                sdroxide_version = sdroxide_version::VERSION
                             ))
                             .size(13.0)
                             .color(ink),
                         );
                         ui.hyperlink_to(
-                            RichText::new("Get it at sdroxide.com").size(13.0),
+                            RichText::new(tr!("frame-get-sdroxide-com")).size(13.0),
                             "https://sdroxide.com/",
                         );
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.small_button("Dismiss").clicked() {
+                            if ui.small_button(tr!("frame-dismiss")).clicked() {
                                 crate::app::persist::persist_dismissed_update(&version);
                                 self.update_notice = None;
                             }
@@ -416,28 +422,63 @@ impl eframe::App for SdroxideApp {
             // Seconds until the redial that is already coming, so the screen
             // can say what is going to happen rather than only what went wrong.
             let due_in = self.retry_at.map(|at| (at - crate::time::now_unix_f64()).max(0.0));
+            // A `wss://` server whose certificate nothing vouches for: show it
+            // and offer to trust it, as the Wavelog settings do (issue #736).
+            let untrusted = self.ctrl.untrusted_cert();
             let mut retry = false;
+            let mut trust = false;
             ui.vertical_centered(|ui| {
                 // Roughly where `centered_and_justified` used to put the text,
                 // with the button under it rather than beside it.
-                ui.add_space(ui.available_height() * 0.4);
+                ui.add_space(ui.available_height() * if untrusted.is_some() { 0.25 } else { 0.4 });
                 ui.label(RichText::new(err).size(18.0).color(crate::theme::ALERT()));
+                if let Some(fp) = untrusted.as_deref() {
+                    ui.add_space(12.0);
+                    ui.label(
+                        RichText::new(tr!("frame-certificate-not-signed-authority")).size(13.0),
+                    );
+                    ui.add_space(4.0);
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(sdroxide_types::fingerprint_display(fp))
+                                .monospace()
+                                .size(12.0)
+                                .strong(),
+                        )
+                        .selectable(true),
+                    );
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new(tr!("frame-compare-certificate-trust-only-if-match"))
+                            .size(12.0)
+                            .color(crate::theme::gray(150)),
+                    );
+                    ui.add_space(8.0);
+                    trust = ui
+                        .button(RichText::new(tr!("frame-trust-certificate-connect")).size(16.0))
+                        .clicked();
+                }
                 if offer_retry {
                     ui.add_space(10.0);
                     ui.label(
                         RichText::new(match due_in {
-                            Some(s) if s >= 1.0 => format!("Reconnecting in {}s…", s.ceil() as u64),
-                            Some(_) => "Reconnecting…".to_string(),
-                            None => "Not connected.".to_string(),
+                            Some(s) if s >= 1.0 => {
+                                tr!("frame-reconnecting-s", value = s.ceil() as u64)
+                            }
+                            Some(_) => tr!("frame-reconnecting").to_string(),
+                            None => tr!("frame-not-connected").to_string(),
                         })
                         .size(13.0)
                         .color(crate::theme::gray(150)),
                     );
                     ui.add_space(10.0);
-                    retry = ui.button(RichText::new("Reconnect now").size(16.0)).clicked();
+                    retry =
+                        ui.button(RichText::new(tr!("frame-reconnect-now")).size(16.0)).clicked();
                 }
             });
-            if retry {
+            if trust && let Some(fp) = untrusted {
+                self.trust_cert_and_reconnect(&fp);
+            } else if retry {
                 // Asking by hand puts the wait back to the bottom: the operator
                 // has some reason to believe the far end is up, and making them
                 // watch out a backoff they did not choose is not an answer.
@@ -774,6 +815,8 @@ impl eframe::App for SdroxideApp {
                                     self.aprs_panel(ui, &mut cmds, panel_h);
                                 } else if mode.is_packet() {
                                     self.packet_panel(ui, &mut cmds, panel_h);
+                                } else if mode.is_vara() {
+                                    self.vara_panel(ui, &mut cmds, panel_h);
                                 } else if mode.is_fsq() {
                                     self.fsq_panel(ui, &mut cmds, panel_h);
                                 } else if mode.is_hell() {
@@ -1231,6 +1274,8 @@ impl SdroxideApp {
                     // A different interface on this radio: the stored zoom
                     // was taken in another span and means nothing in this one.
                     if self.view.adopt_driver(&c.driver) {
+                        // Nor does the last SWR another radio was matched to.
+                        self.last_swr = None;
                         tracing::debug!(
                             target: "sdroxide::panadapter",
                             driver = %c.driver,
@@ -1336,6 +1381,11 @@ impl SdroxideApp {
                 RadioEvent::Meters(m) => {
                     if self.focused {
                         self.speech.announcer.on_meters(&m, &self.state, now);
+                    }
+                    // Below 1.0 is not a reading but a radio that has not
+                    // measured one yet; the engine's own guard reads it so.
+                    if let Some(swr) = m.tx.and_then(|t| t.swr).filter(|s| *s >= 1.0) {
+                        self.last_swr = Some(swr);
                     }
                     self.meters = Some(m);
                 }
@@ -1822,7 +1872,7 @@ impl SdroxideApp {
             return;
         }
         let mut dismissed = false;
-        let resp = egui::Window::new("⚠  TRANSMIT LOCKOUT DISABLED")
+        let resp = egui::Window::new(tr!("frame-transmit-lockout-disabled"))
             .id(crate::layout::salted_id(ctx, "oob-tx-window"))
             .frame(crate::chrome::window_frame())
             .collapsible(false)
@@ -1832,30 +1882,21 @@ impl SdroxideApp {
                 crate::chrome::window_body_bg(ui);
                 ui.set_max_width(crate::layout::window_w(ctx, 430.0));
                 ui.label(
-                    RichText::new(
-                        "This engine was started with --oob-tx. The amateur-band lockout is \
-                         off: it will key the transmitter on any frequency the hardware \
-                         supports.",
-                    )
-                    .color(crate::theme::TEXT_STRONG())
-                    .size(13.0),
+                    RichText::new(tr!("frame-engine-was-started-oob-tx"))
+                        .color(crate::theme::TEXT_STRONG())
+                        .size(13.0),
                 );
                 ui.add_space(6.0);
                 ui.label(
-                    RichText::new(
-                        "Transmitting outside your licence is an offence in every country that \
-                         issues one. Only continue if you are authorised to use the frequencies \
-                         you are about to key on — a MARS/CAP or commercial licence, an \
-                         experimental permit, or a dummy load.",
-                    )
-                    .color(crate::theme::TEXT()),
+                    RichText::new(tr!("frame-transmitting-outside-your-licence-offence"))
+                        .color(crate::theme::TEXT()),
                 );
                 ui.add_space(10.0);
                 ui.horizontal(|ui| {
                     if crate::chrome::chip_accent(
                         ui,
                         false,
-                        RichText::new("  I UNDERSTAND  ").strong(),
+                        RichText::new(tr!("frame-i-understand")).strong(),
                         crate::theme::ALERT(),
                         crate::theme::TEXT_STRONG(),
                     )
@@ -1864,7 +1905,7 @@ impl SdroxideApp {
                         dismissed = true;
                     }
                     ui.label(
-                        RichText::new("Restart without --oob-tx to put the lockout back.")
+                        RichText::new(tr!("frame-restart-without-oob-tx-put"))
                             .color(crate::theme::LINE_LIT())
                             .size(10.5),
                     );
