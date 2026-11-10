@@ -48,6 +48,7 @@ pub(in crate::app) mod speech;
 pub(in crate::app) mod spots;
 pub(in crate::app) mod top_bar;
 pub(in crate::app) mod tx_audio;
+pub(in crate::app) mod undocked;
 pub(crate) mod util;
 pub(in crate::app) mod windows;
 pub(in crate::app) mod winlink;
@@ -71,8 +72,8 @@ use self::panels::fsq::fsq_load_contacts;
 use self::panels::rf_paint::RfPaintUi;
 use self::panels::sstv::SstvUi;
 use self::persist::{
-    load_alerts_settings, load_broadcast_stations, load_hfdl_channels, load_morse_progress,
-    load_qso_log, load_speech_settings, load_ui_settings,
+    load_alerts_settings, load_broadcast_stations, load_filter_presets, load_hfdl_channels,
+    load_morse_progress, load_qso_log, load_speech_settings, load_ui_settings,
 };
 use self::settings::servers::TciServerStatus;
 use self::settings::{SatEditState, SettingsTab, TestOutcome};
@@ -476,6 +477,12 @@ pub struct SdroxideApp {
     /// busy assigned frequencies that are not in the published plan, drawn as
     /// one-click chips beside it in the HFDL panel.
     hfdl_channels: Vec<u32>,
+    /// The operator's own filter presets (`filter_presets.json`), each in
+    /// place of one of a mode's built-in chips in the BW popup.
+    filter_presets: Vec<sdroxide_types::CustomFilterPreset>,
+    /// The filter preset being edited in the BW popup after a right-click on
+    /// its chip, if any.
+    preset_edit: Option<top_bar::PresetEdit>,
     show_settings: bool,
     /// Scroll the Settings window back to its tab bar on the frame it opens.
     /// The window's scroll offset is egui memory, which outlives both the
@@ -562,6 +569,36 @@ pub struct SdroxideApp {
     /// it, so widening the window again brings it back.
     band_docked: bool,
     band_dock_visible: bool,
+    /// AUX SP's own view of the spectrum — its zoom, pan and layers — swapped
+    /// in for `view` while its window draws, so the two spectra do not mirror
+    /// each other (see `undocked::show_detached_module`).
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    aux_view: ViewState,
+    /// The pane the undocked operating panel shows, swapped in for
+    /// `view.digi_pane` while its window draws: that window may sit on the
+    /// decode list while the main window shows another pane.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    panel_window_pane: usize,
+    /// Each tool window's docked/undocked state, by its id — see
+    /// `undocked::tool_window`. Session-only.
+    tool_windows: std::collections::HashMap<String, undocked::ToolWindowState>,
+    /// The operating panel lifted out of its pane as a **floating panel inside
+    /// this window** — an `egui::Window` the window manager knows nothing about,
+    /// so a tiling compositor cannot lose it. See
+    /// `undocked::floating_panel_window`. Session-only.
+    panel_floating: bool,
+    /// The floating panel rolled up to its title bar.
+    panel_rolled: bool,
+    /// Whether the **module windows** list is open — the ▣ chip's list, also
+    /// on `Ctrl+Alt+W`.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    show_windows: bool,
+    /// The saved window arrangements (`workspaces.json`), edited on Settings →
+    /// UI and recalled with `Ctrl+Alt+1…9, 0`.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    workspaces: Vec<sdroxide_types::Workspace>,
+    /// The name being typed for the next workspace to save.
+    workspace_name: String,
     /// How wide the docked column may be this frame, or `None` where it cannot
     /// dock — see [`top_bar::band_dock_room`]. Settled at the top of the frame
     /// from this app's own column, before the top bar draws the chip that
@@ -586,8 +623,9 @@ pub struct SdroxideApp {
     mem_edit: Option<self::windows::MemoryEdit>,
     /// One-shot: focus the name field on the frame after EDT was clicked.
     mem_edit_focus: bool,
-    /// CLEAR was clicked once and asks to be clicked again (issue #755).
-    mem_clear_armed: bool,
+    /// When CLEAR was clicked once; it asks to be clicked again within
+    /// `MEM_CLEAR_ARM_S` (issue #755).
+    mem_clear_armed: Option<f64>,
     // Skimmer (CW etc.) spots, newest merge-by-id.
     skimmer_spots: Vec<SkimmerSpot>,
     /// Per-spot last-active timestamp (egui seconds), so a box fades out over
@@ -1331,6 +1369,12 @@ pub(crate) enum RadioTabRequest {
     Reorder(Vec<u32>),
 }
 
+/// The pure half of [`SdroxideApp::tx_chrome_ok`], so the rule can be tested
+/// without a radio, a mode or a window.
+pub(in crate::app) fn tx_chrome_ok(tx_capable: bool, mode: sdroxide_types::Mode) -> bool {
+    tx_capable && !mode.is_rx_only()
+}
+
 impl SdroxideApp {
     pub fn new(cc: &eframe::CreationContext<'_>, ctrl: Box<dyn RadioController>) -> Self {
         Self::new_tab(&cc.egui_ctx, cc.storage, cc.wgpu_render_state.clone(), ctrl, 0, true)
@@ -1352,6 +1396,7 @@ impl SdroxideApp {
         // reads them, or the first frame flashes the default theme at the
         // default scale.
         let ui_settings = load_ui_settings(storage);
+        let band_dock = persist::load_band_dock();
         crate::theme::set_look(
             ui_settings.theme,
             ui_settings.button_style,
@@ -1527,6 +1572,8 @@ impl SdroxideApp {
             hfdl_map: crate::hfdl_map::HfdlMapState::default(),
             hfdl_filter: String::new(),
             hfdl_channels: load_hfdl_channels(storage),
+            filter_presets: load_filter_presets(storage),
+            preset_edit: None,
             show_settings: false,
             settings_scroll_top: true,
             voice: sdroxide_types::VoiceStatus::default(),
@@ -1548,8 +1595,25 @@ impl SdroxideApp {
             bw_popup_since: None,
             duplex_popup_since: None,
             rpt_tone_popup_since: None,
-            band_docked: false,
-            band_dock_visible: false,
+            // A station that keeps the band/mode selector docked gets it back
+            // on the next start — per radio, and presentation only: the dock's
+            // own width rule (`band_dock_room`) still decides whether there is
+            // room for it this frame. (SWL users group, via sdroxide-brown.)
+            band_docked: band_dock.contains_key(&radio_id),
+            band_dock_visible: band_dock.get(&radio_id).copied().unwrap_or(false),
+            aux_view: ViewState::default(),
+            panel_window_pane: 0,
+            // Where each tool window was left last time — in its own window or
+            // in this one — so it opens there again.
+            tool_windows: persist::load_tool_windows()
+                .into_iter()
+                .map(|(id, s)| (id, s.into()))
+                .collect(),
+            panel_floating: false,
+            panel_rolled: false,
+            show_windows: false,
+            workspaces: persist::load_workspaces(),
+            workspace_name: String::new(),
             band_dock_room: None,
             // Corrected on the first frame, once the viewport size is known.
             tier: crate::layout::Tier::Desktop,
@@ -1560,7 +1624,7 @@ impl SdroxideApp {
             mem_folder_focus: false,
             mem_edit: None,
             mem_edit_focus: false,
-            mem_clear_armed: false,
+            mem_clear_armed: None,
             skimmer_spots: Vec::new(),
             skimmer_active_at: std::collections::HashMap::new(),
             digi_decodes: Vec::new(),
@@ -1668,7 +1732,7 @@ impl SdroxideApp {
             // after that this only fires again when the season turns over.
             // One tab downloads for the whole station; the others read the
             // cache it fills.
-            broadcast_fetch: if station_writer {
+            broadcast_fetch: if station_writer && ui_settings.broadcast_schedule_download {
                 persist::spawn_schedule_fetch(false)
             } else {
                 None
@@ -2248,6 +2312,20 @@ impl SdroxideApp {
         self.caps.as_ref().is_some_and(|c| c.is_transmit_capable())
     }
 
+    /// Whether the **station chrome** may offer a transmitter on this screen.
+    ///
+    /// Two separate questions, and both have to be asked. A radio that cannot
+    /// transmit (an SDR dongle, a public SDR, the ATS Mini) has no business
+    /// showing a PTT. So has a **mode that is receive-only by design**, whatever
+    /// the radio can do — WEFAX, NAVTEX, ADS-B, ACARS and the rest. The
+    /// strip asked only the first, so tuning to a weather fax put a PTT, a Drive
+    /// slider and a Tune chip on the screen on a broadcast frequency: a
+    /// transmitter that could be keyed with nothing to modulate, on a channel
+    /// where keying it is not allowed (issue #239).
+    pub(in crate::app) fn tx_chrome_ok(&self) -> bool {
+        tx_chrome_ok(self.tx_capable(), self.state.rx[0].mode)
+    }
+
     /// The CW tone being copied, in Hz — the cursor the CW panel moves and the
     /// pitch the engine keeps the passband centred on.
     ///
@@ -2328,6 +2406,44 @@ impl SdroxideApp {
 
 #[cfg(test)]
 mod tests {
+
+    /// **A receive-only mode shows no transmitter**, whatever the radio can do.
+    ///
+    /// This is issue #239: tuned to a weather fax on 3855 kHz — a broadcast
+    /// frequency where keying is not allowed — the strip still offered a PTT, a
+    /// Drive slider and a Tune chip, because the gate asked only "can this radio
+    /// transmit?" and never "does this mode transmit at all?". The operator was
+    /// one click from keying a transmitter with nothing to modulate, on a
+    /// channel where the answer to that is never.
+    #[test]
+    fn a_receive_only_mode_has_no_transmitter_in_the_chrome() {
+        use sdroxide_types::Mode;
+        for mode in [Mode::Wefax, Mode::Navtex, Mode::Adsb, Mode::Acars] {
+            assert!(mode.is_rx_only(), "{mode:?} is not receive-only after all");
+            assert!(!tx_chrome_ok(true, mode), "{mode:?} would show a PTT");
+        }
+        assert!(tx_chrome_ok(true, Mode::Ft8), "a transmitting mode keeps its PTT");
+        assert!(tx_chrome_ok(true, Mode::Usb));
+        assert!(!tx_chrome_ok(false, Mode::Usb), "a receive-only radio has none either");
+    }
+
+    /// **The strip must ask the mode-aware question, not the radio one.**
+    ///
+    /// A scan rather than a behaviour test because the fault was not in a
+    /// function but in nine call sites that each asked the wrong half of the
+    /// question: one of them coming back is enough to put a PTT on a fax
+    /// channel again, and no unit test would notice.
+    #[test]
+    fn the_station_chrome_never_asks_the_mode_blind_question() {
+        for file in ["top_bar.rs"] {
+            let path = format!("{}/src/app/{file}", env!("CARGO_MANIFEST_DIR"));
+            let src = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
+            assert!(
+                !src.contains("self.tx_capable()"),
+                "{file} gates transmitter chrome on the radio alone — use tx_chrome_ok()"
+            );
+        }
+    }
     use super::*;
 
     /// Press a chip drawn inside a `Ui` that is enabled or not, and report

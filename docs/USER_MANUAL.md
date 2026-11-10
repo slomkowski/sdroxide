@@ -790,6 +790,14 @@ own bandwidth control does. The presets are taken as written except in **CW**,
 where they are re-centred on your own sidetone pitch, so a 250 Hz filter is
 250 Hz about the note you copy at rather than about somebody else's 700.
 
+Any preset can be made your own. **Right-click** its chip and an editor opens
+under the chips: a **label** of up to eight characters, the **Lo** and **Hi**
+edges in hertz from the carrier, and **Use current** to take the edges of the
+filter you have now. **Save** puts your preset in place of the built-in one and
+selects it; **Reset** brings the built-in back. Each mode keeps its own, so
+changing a USB chip leaves LSB's alone. They are kept per machine in
+`filter_presets.json`.
+
 In **AM, SAM, DSB, ISB and the FM modes** the two edges move together: the passband
 is a channel carved out about the carrier, both halves carry the same signal,
 and narrowing one alone would throw away half the audio while letting the
@@ -1785,8 +1793,8 @@ column is the *modulation*, so a channel stored in a digital mode exports as the
 sideband it rides on. The frequency, the name, the shift and the tone all do.
 
 **CLEAR** deletes every channel at once, for a list imported by the hundred. It
-asks first: the chip turns into **SURE?**, and only a second click there clears
-the list. Folders stay.
+asks first: the chip turns into **SURE?** for five seconds, and only a second
+click in that time clears the list. Folders stay.
 
 The **Sort** row above the list says what order it is drawn in — **Stored** (as
 stored, the historic order), **Name** (ignoring case), **Freq**, or **Band**
@@ -2224,7 +2232,9 @@ the one exception to the rule that sdroxide's space-weather requests happen only
 while the [3D view](#7-solar-system-3d-view) is open: the band menu is always
 there, so these have to be too. It stays one request an hour — the two share a
 cache, so with the 3D view open the second one comes back "not modified" —
-and hourly is the interval the publisher asks for.
+and hourly is the interval the publisher asks for. **Settings → UI → Download
+the band-conditions forecast** turns the background fetch off; the menu then
+shows a forecast only while the 3D view is open.
 
 The document is cached on disk, so the last verdicts are on screen immediately
 at startup and survive being offline. Everywhere they appear they are labelled
@@ -2540,7 +2550,9 @@ rather than one that would be quietly ignored.
 
 **Split view.** The **⊞** toggle gives a radio a pane of its own: toggle it
 on a second radio and the main area splits into two equal columns, side by
-side; a third radio makes three. Every pane carries its own copy of the
+side; a third radio makes three. ⊞ on the radio already on screen, with no
+split open yet, splits it with the next radio in the strip. The split is not
+remembered across a restart. Every pane carries its own copy of the
 radio strip, so any pane can be switched to any radio that is not already on
 screen — a radio is never shown twice, and its name is greyed out in the
 other panes' strips while it is up. Keyboard shortcuts and MIDI go to one
@@ -8191,8 +8203,8 @@ A quadrature rig normally puts its local oscillator on the dial, which piles the
 mixer's DC offset, the LO's own leakage and the sound card's zero-hertz junk on
 exactly the signal you are listening to — the permanent spike in the middle of
 the waterfall. Rigs that offer a way out move the I.F. instead: on an Elecraft
-K3/KX3, `MENU:RX SHFT` set to `8.0` rather than `NOR` puts the oscillator 8 kHz
-from the dial, which takes the dial off the spike (and, per Elecraft, stops a
+KX3, the radio's own menu entry `RX SHFT` (at the rig, not in sdroxide) set to
+`8.0` rather than `NOR` puts the oscillator 8 kHz from the dial, which takes the dial off the spike (and, per Elecraft, stops a
 strong nearby SSB or AM station being detected in the receiver). Set this field
 to `8000` to match, and the panadapter and everything reading from it stay on
 frequency.
@@ -12244,6 +12256,20 @@ spoken announcements below them under `[speech]`:
   and unticking the box means sdroxide never contacts the site at all. On by
   default; native clients only — the browser client is served fresh by its
   station every time, so it has no binary of its own to be behind.
+- **Download the band-conditions forecast** — fetches hamqsl.com's HF
+  band-conditions forecast at most once an hour, for the colours in the band menu
+  ([§2.15](#215-band-conditions)). Unticked, the band menu shows no forecast
+  except while the [3D view](#7-solar-system-3d-view) is open, which fetches its
+  own data. On by default; native clients only.
+- **Download the broadcast schedule** — fetches EiBi's shortwave schedule from
+  eibispace.de when a new broadcasting season starts
+  ([§10.6](#106-broadcast-stations-on-longwave-and-shortwave)). Unticked, the schedule compiled into sdroxide,
+  or the last one downloaded, stays in use; **Download schedule now** on the
+  **Spots** tab still fetches it when you ask. On by default; native clients
+  only.
+
+With these three unticked, sdroxide makes no network request you did not ask
+for. See [PRIVACY.md](../PRIVACY.md) for every case where it does.
 
 Under **3D view**:
 
@@ -12254,6 +12280,119 @@ Under **3D view**:
   lightning glows out *through* the storm making it rather than only brightening
   its outside — at several times the cost per pixel. Both draw the same weather;
   this only chooses how much the GPU spends on the light in it.
+
+#### Undocked windows, the floating panel and workspaces
+
+Native application only — the browser client has one window and keeps everything
+in it.
+
+**Modules in their own windows.** Any of the big modules can be pulled out of the
+main window into an OS window of its own, to put the waterfall on a second
+monitor or the controls on a third:
+
+- the **Panadapter** — the spectrum and waterfall;
+- **AUX SP** — a second spectrum and waterfall: the same receiver seen twice,
+  with its own zoom, pan and layers, so the two do not mirror each other;
+- the **Operating panel** — the mode's decoder list, transcript and controls;
+- the **Controls** — the whole top strip: the frequency readout, the S-meter and
+  the receiver and transmitter controls;
+- the **Band & mode selector** — in a window it can be as wide as you like
+  without taking width from the waterfall.
+
+Set each on this tab — **Docked in this window** (the default) or **Undocked —
+its own window** — or use **DOCK ALL WINDOWS** / **UNDOCK ALL WINDOWS** below the
+rows. Whatever stays in the main window takes the space back: the panel gets the
+whole column when the spectrum is out, the spectrum gets it when the panel is
+out, and when both are out the centre shows a plain placeholder. A voice mode has
+no operating panel, so it opens no panel window. Closing a module's window docks
+it again; its size and place are remembered, and a window saved on a monitor
+that is no longer there is brought back onto the screen.
+
+The spectrum window has a bar across the top with the frequency, the mode and
+the S-meter reading, and a dock icon. The panel window carries its own title bar
+with a dock icon — a tiling window manager draws none — and its own pane, so it
+can stay on the decode list while the main window shows another.
+
+**The floating panel.** The operating panel has a third place to be: **floating**
+over the main window, as a panel inside it. A floating panel is not an OS window,
+so a tiling window manager cannot lose it. Its title bar has three buttons: out
+to a window of its own, roll up to the title bar, and close — which docks it back
+under the waterfall.
+
+**The module-windows list.** While any module is out of the main window, a **▣**
+chip appears on the System row, next to SETTINGS. Click it to bring every module
+window home; right-click it for the **Module windows** list, a row per module
+with the places it can be and the one it is in lit. The list is how to recover a
+window left on another workspace or behind the main window.
+
+**Keys.** These work anywhere in the main window, except while typing in a field
+(on Windows AltGr is Ctrl+Alt, so there the chords are the characters a field types):
+
+| Keys | What they do |
+|---|---|
+| `Ctrl+Alt+W` | Open or close the module-windows list |
+| `Ctrl+Alt+F` | Float the operating panel, or dock it again |
+| `Ctrl+Alt+1` … `Ctrl+Alt+9`, `Ctrl+Alt+0` | Put back saved workspace 1 … 9, and the tenth |
+
+**Workspaces** save a whole arrangement and put it back. Under **Workspaces** on
+this tab, type a name and **SAVE CURRENT** to store which modules are in their own
+windows and where those windows are; click a saved name to put it back, or use
+its key, shown beside it. **×** forgets one, and saving under a name you already
+have replaces it. Up to ten. A workspace is the window arrangement only, not what
+is switched on. They are kept in `workspaces.json` beside the rest of the
+configuration.
+
+**Tool windows** — the scanner, the logbook, Settings and the rest — can go to
+their own windows too. A docked tool window has a small **⇱** in its title bar,
+next to the close box: press it and the tool moves into an OS window of its own,
+where a dock icon at its top right brings it back. Each tool remembers where you
+left it: closing a tool that is in its own window closes it without docking it,
+so the next time you open it — or after a restart — it opens in its own window
+again, at the same size and place, and a tool you left docked opens docked. Only
+the ⇱ and the dock icon move a tool between the two. This is kept in
+`tool_windows.json` beside the rest of the configuration.
+
+**Window rules.** On Wayland the program cannot place a window: a client is given
+no absolute position, so on niri, sway or GNOME a new window opens where the
+compositor puts it. To float a window and pin it to a monitor, write a window
+rule matching its application id:
+
+| Window | Application id |
+|---|---|
+| Panadapter | `sdroxide-panadapter` |
+| AUX SP | `sdroxide-panadapter-aux` |
+| Operating panel | `sdroxide-panel` |
+| Controls | `sdroxide-controls` |
+| Band & mode selector | `sdroxide-bandmenu` |
+| A tool window | `sdroxide-tool-<name>` — `settings`, `scanner`, `logbook`, `memories`, `spots`, `satellite`, `bands`, `awards`, `grid-tracker`, `mail`, `mail-log`, `public-sdrs`, `ism`, `rds`, `drm`, `hd-radio`, `tx-audio`, `voice-keyer` |
+
+For **niri**, in `~/.config/niri/config.kdl` (use your own output names — `niri
+msg outputs`):
+
+```kdl
+window-rule {
+    match app-id="sdroxide-panadapter"
+    open-floating true
+    open-on-output "HDMI-A-1"
+    default-column-width { fixed 1200; }
+    default-window-height { fixed 720; }
+}
+window-rule {
+    match app-id="^sdroxide-tool-"
+    open-floating true
+}
+```
+
+For **i3** and other X11 window managers, match on the window title, which is
+"SDR Oxide — " followed by the window's name:
+
+```i3
+for_window [title="^SDR Oxide — panadapter$"] floating enable, move to workspace 2
+for_window [title="^SDR Oxide — panel$"] floating enable
+```
+
+On X11 desktops, Windows and macOS the saved position is used directly and no
+rule is needed.
 
 #### Voice announcements
 
@@ -12983,8 +13122,9 @@ decode, and transmit audio to put on the air. It is **on by default**.
 - **Allow clients to transmit** — turn this off to let programs read and tune
   but never key the transmitter.
 - **TCI Client** — dial out to another TCI server and send this radio's VFO
-  whenever you tune. Control only: no audio, no IQ, and it does not key the
-  transmitter. Off by default. The address is `127.0.0.1:50001`, which is
+  whenever you tune. It works the other way too: tune the far radio from its
+  own knob and the dial here follows. Control only: no audio, no IQ, and it
+  does not key the transmitter. Off by default. The address is `127.0.0.1:50001`, which is
   where 590Ctrl listens. Leave the server above off, or on another port, when
   590Ctrl is already using 50001.
 
@@ -14238,7 +14378,7 @@ either way. The hosts contacted:
 | `services.swpc.noaa.gov` | The OVATION auroral oval grid, auroral hemispheric power, and the three-day planetary K forecast | 15–60 min |
 | `nowcoast.noaa.gov` | Global infrared and visible cloud mosaics (NOAA/NESDIS GMGSI, served by nowCOAST) | 10 min |
 | `prop.kc2g.com` | Ionosonde soundings for the MUF estimate (GIRO network, aggregated by KC2G) | 15 min |
-| `www.hamqsl.com` | Calculated band conditions (N0NBH) — see [§2.15](#215-band-conditions). **Fetched whether or not this window is open** | 1 h |
+| `www.hamqsl.com` | Calculated band conditions (N0NBH) — see [§2.15](#215-band-conditions). **Fetched whether or not this window is open**, unless switched off in Settings → UI | 1 h |
 | `celestrak.org` | Orbital element sets: the listings you subscribe to (the amateur group and the ISS by default), plus QO-100 | 6 h |
 
 `hamqsl.com` is the one entry here that is a single operator's server rather than
@@ -15051,6 +15191,11 @@ portal's login page cannot replace your station list. The **Spots** tab shows
 which season is in use and whether it came from the network, with **Download
 schedule now** to fetch it again immediately.
 
+To stop the automatic download, untick **Settings → UI → Download the broadcast
+schedule**. The schedule you already have (the downloaded one, or the copy
+compiled into the binary) stays in use, and **Download schedule now** still
+works.
+
 The schedule is fetched over plain HTTP because eibispace.de's certificate is
 expired. Nothing is trusted on the strength of the transport: the file is parsed
 into typed rows and rejected unless it looks like a season's worth of
@@ -15507,7 +15652,7 @@ and not the station's.
 | `qso_log.json` | JSON | The logbook (digital and manual QSOs, with contest/QSL fields). |
 | `net.json` | JSON | Network cockpit: DX cluster / POTA / SOTA / PSK / FreeDV Reporter / WSPRnet feed settings, and callsign-lookup / eQSL / QRZ / HamQTH / Club Log / LoTW credentials (stored in plaintext). |
 | `winlink/` | directory | The Winlink mailbox: `inbox/`, `outbox/`, `sent/` and `archive/`, one `.b2f` file per message holding it exactly as it rides the wire ([§11](#11-winlink-radio-email)). The account settings live in `net.json`, password included, in plaintext. |
-| `tciserver.json` | JSON | Built-in TCI server: enabled, bind address, port, advertised device name, whether clients may transmit, and the client limit. Also the outbound TCI Client: whether it dials another TCI server (590Ctrl) and that server's `host:port`. The client sends the VFO only. |
+| `tciserver.json` | JSON | Built-in TCI server: enabled, bind address, port, advertised device name, whether clients may transmit, and the client limit. Also the outbound TCI Client: whether it dials another TCI server (590Ctrl) and that server's `host:port`. The client sends and follows the VFO only. |
 | `rigctld.json` | JSON | Built-in Hamlib rigctld server: enabled, bind address, port, reported rig name, whether clients may transmit, and the client limit. |
 | `wsjtx.json` | JSON | WSJT-X UDP broadcast: enabled, destination host and port, and the name clients see. |
 | `scanner.json` | JSON | The scanner: memories or a range, the range and channel step, the level that counts as busy, the dwell, how it resumes, and which memories to skip. |
@@ -15526,6 +15671,7 @@ and not the station's.
 | `broadcast/` | CSV | The broadcasting season's schedule as downloaded from eibispace.de, one file per season. Managed by sdroxide: refetched when the season changes, and safe to delete. |
 | `sstv_messages.json` | JSON | The overlay message stored for each of the ten SSTV transmit slots. |
 | `hfdl_channels.json` | JSON | Your own HFDL frequency chips, in kHz ([§3.19](#319-hfdl-aircraft-on-shortwave)). |
+| `filter_presets.json` | JSON | Your own receive filter presets: for each one, the mode, which built-in chip it replaces, its label and its two edges in Hz. |
 | `voice_names.json` | JSON | The label given to each of the ten voice-keyer slots. |
 | `voice/` | dir | The voice-keyer recordings (`slot1.wav`…`slot10.wav`), 48 kHz mono. Drop your own WAV in to replace a message. |
 | `speech_voices/` | dir | Extra voices for the spoken announcements: a Piper `.onnx` model and its `.onnx.json` config, side by side. Absent until you create it — the shipped voice lives with the program, not here. Note this is *not* `voice/`, which is the voice keyer. |
@@ -16265,9 +16411,12 @@ All in [§6.2.2](#622-cat-radios-serial-control--usb-audio) and
 - **Baud:** a K3, K3S, KX3 or KX2 goes no faster than **38400**
   (`CONFIG:RS232` at the radio); a faster pick leaves the link mute both
   ways. Only a K4 runs above that.
-- `MENU:RX SHFT` at `8.0` moves the I.F. 8 kHz off the dial: set **I/Q centre
-  offset** to `8000` to match (`-8000` if signals land at twice the offset).
-  Never put it in the Converter field — that retunes the radio.
+- KX3 only: the radio's own menu entry `RX SHFT` (set at the rig — there is no
+  such control in sdroxide, and a K3 or K3S has no I/Q output for it to apply
+  to) at `8.0` moves the I.F. 8 kHz off the dial: set **I/Q centre offset** on
+  the CAT tab to `8000` to match (`-8000` if signals land at twice the offset).
+  Left at `NOR`, leave the offset at 0. Never put it in the Converter field —
+  that retunes the radio.
 - Only **DATA A** is the sound-card path; sdroxide pins it with `DT0;` when it
   commands DATA, and follows the rig into DATA only when the rig reports
   DATA A. A rig stuck in AFSK A / FSK D / PSK D decodes nothing.

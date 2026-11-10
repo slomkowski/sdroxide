@@ -780,13 +780,13 @@ impl SdroxideApp {
             let w = self.rig_rows_w(ui);
             boxes.push((Kind::Rig, StripBox { w, flex: 1.0, max_w: w * CHIP_STRETCH_FACTOR }));
         }
-        if self.tx_capable() {
+        if self.tx_chrome_ok() {
             let w = self.tx_rows_w(ui);
             boxes.push((Kind::Tx, StripBox { w, flex: 2.0, max_w: w + RAIL_STRETCH_MAX }));
         }
         let w = self.display_rows_w(ui);
         boxes.push((Kind::Display, StripBox { w, flex: 1.0, max_w: w * CHIP_STRETCH_FACTOR }));
-        let w = system_rows_w(ui, self.has_amp());
+        let w = system_rows_w(ui, self.has_amp(), self.module_windows_chip_wanted());
         boxes.push((Kind::System, StripBox { w, flex: 1.0, max_w: w * CHIP_STRETCH_FACTOR }));
 
         // A whole row is worth more than digit size: when the strip packs into
@@ -879,7 +879,7 @@ impl SdroxideApp {
     /// plan turns on how much of the current row is still free, and only the
     /// cursor knows that.
     fn phone_tail(&self, ui: &egui::Ui, band_mode_shown: bool) -> PhoneTail {
-        let tx_capable = self.tx_capable();
+        let tx_capable = self.tx_chrome_ok();
         let gap = ui.spacing().item_spacing.x;
         let mut lead = (0usize, 0.0f32);
         let mut add_lead = |w: f32| {
@@ -918,7 +918,7 @@ impl SdroxideApp {
     /// which would cost a 720 pt screen a quarter of its height before the
     /// waterfall got any.
     fn short_strip(&mut self, ui: &mut egui::Ui, cmds: &mut Vec<Command>) {
-        let tx_capable = self.tx_capable();
+        let tx_capable = self.tx_chrome_ok();
         let sub = self.state.sub_rx_enabled;
         let div = self.has_diversity();
         let rig = self.rig_box_shown();
@@ -1095,7 +1095,7 @@ impl SdroxideApp {
         band_mode_shown: bool,
         tail: Option<PhoneTail>,
     ) {
-        let tx_capable = self.tx_capable();
+        let tx_capable = self.tx_chrome_ok();
         let extra = tail.map_or(0.0, |t| t.lead_extra);
         if !band_mode_shown {
             self.band_mode_chip(ui, cmds, extra);
@@ -1855,7 +1855,7 @@ impl SdroxideApp {
     /// [`Self::vfo_rows_w`] is spent by the controls themselves: the utility
     /// chips widen, and the offset fields grow.
     fn vfo_rit_module(&mut self, ui: &mut egui::Ui, cmds: &mut Vec<Command>, w: f32) {
-        let tx_capable = self.tx_capable();
+        let tx_capable = self.tx_chrome_ok();
         let inner = w - 2.0 * crate::chrome::MODULE_MARGIN_X - 4.0;
         let chips = vfo_chip_labels(tx_capable);
         let extra1 = ((inner - chip_row_w(ui, &chips)) / chips.len() as f32).max(0.0);
@@ -1889,7 +1889,7 @@ impl SdroxideApp {
         {
             cmds.push(Command::SetSubRx(!self.state.sub_rx_enabled));
         }
-        if self.tx_capable() {
+        if self.tx_chrome_ok() {
             self.duplex_chip(ui, cmds, extra);
         }
         self.repeater_tone_chip(ui, cmds, extra);
@@ -1904,7 +1904,7 @@ impl SdroxideApp {
         narrow: bool,
         extra: f32,
     ) {
-        let tx_capable = self.tx_capable();
+        let tx_capable = self.tx_chrome_ok();
         // Wide enough for a signed 4-digit offset plus " Hz", and tall enough
         // to hit with a finger where the layout expects one.
         let hz_field = if narrow {
@@ -2285,7 +2285,7 @@ impl SdroxideApp {
     /// the RIT/XIT row, plus the box margins and a little rounding slack. A
     /// receive-only rig has no XIT, and stops paying for it.
     fn vfo_rows_w(&self, ui: &egui::Ui) -> f32 {
-        let tx_capable = self.tx_capable();
+        let tx_capable = self.tx_chrome_ok();
         chip_row_w(ui, &vfo_chip_labels(tx_capable)).max(vfo_offsets_w(ui, tx_capable))
             + 2.0 * crate::chrome::MODULE_MARGIN_X
             + 4.0
@@ -2324,6 +2324,7 @@ impl SdroxideApp {
                 .clicked()
             {
                 self.band_dock_visible = !self.band_dock_visible;
+                self.remember_band_dock();
             }
             return;
         }
@@ -2351,8 +2352,27 @@ impl SdroxideApp {
         if dock {
             self.band_docked = true;
             self.band_dock_visible = true;
+            self.remember_band_dock();
             egui::Popup::close_id(ui.ctx(), popup_id);
         }
+    }
+
+    /// The band/mode selector's body — the same [`band_mode_menu`] the popup
+    /// draws, for the docked column and the selector's own window alike, so
+    /// the two cannot come apart.
+    pub(in crate::app) fn band_menu_body(&mut self, ui: &mut egui::Ui, cmds: &mut Vec<Command>) {
+        let mode = self.state.rx[0].mode;
+        let stated = self.radio_cfg.as_ref().is_some_and(|c| !c.freq_ranges_rx.is_empty());
+        band_mode_menu(
+            ui,
+            mode,
+            &self.state,
+            self.caps.as_ref(),
+            stated,
+            self.band_conditions.as_ref(),
+            self.daylight,
+            cmds,
+        );
     }
 
     /// The band/mode selector docked as a column beside the panadapter: the
@@ -2396,30 +2416,35 @@ impl SdroxideApp {
                         {
                             self.band_docked = false;
                         }
+                        // Out to a window of its own, where it can be as wide
+                        // as the operator likes without taking the waterfall's
+                        // width (native only: a browser has one window).
+                        #[cfg(not(target_arch = "wasm32"))]
+                        if crate::chrome::chip_window_icon(ui, crate::chrome::WindowIcon::Out)
+                            .on_hover_text(tr!("topbar-band-window2-hint"))
+                            .clicked()
+                        {
+                            self.band_docked = false;
+                            self.set_module_detached(
+                                sdroxide_types::DetachableModule::BandMenu,
+                                true,
+                            );
+                        }
                     });
                 });
                 ui.separator();
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
                     .id_salt("band-dock-scroll")
-                    .show(ui, |ui| {
-                        let mode = self.state.rx[0].mode;
-                        let stated =
-                            self.radio_cfg.as_ref().is_some_and(|c| !c.freq_ranges_rx.is_empty());
-                        band_mode_menu(
-                            ui,
-                            mode,
-                            &self.state,
-                            self.caps.as_ref(),
-                            stated,
-                            self.band_conditions.as_ref(),
-                            self.daylight,
-                            cmds,
-                        );
-                    });
+                    .show(ui, |ui| self.band_menu_body(ui, cmds));
             });
         if !visible {
             self.band_dock_visible = false;
+        }
+        // The column's own chips (hide, undock) write here, after the panel,
+        // because they cannot reach `self` while it draws.
+        if !visible || !self.band_docked {
+            self.remember_band_dock();
         }
     }
 
@@ -3105,9 +3130,17 @@ impl SdroxideApp {
             });
         if let Some(r) = &resp {
             crate::chrome::paint_popup_cut_border(ui.ctx(), &r.response, alpha);
-            if r.response.contains_pointer() {
+            // An open preset editor holds the popup too: the operator may be
+            // typing with the pointer elsewhere, and the fade would take the
+            // fields away mid-edit.
+            if r.response.contains_pointer() || self.preset_edit.is_some() {
                 self.bw_popup_since = Some(now);
             }
+        }
+        // A popup closed with the editor open (a click outside) drops the
+        // edit, so the next open shows the chips, not a stale editor.
+        if !egui::Popup::is_id_open(ui.ctx(), popup_id) {
+            self.preset_edit = None;
         }
     }
 
@@ -3151,28 +3184,38 @@ impl SdroxideApp {
         // 5.4 kHz of spectrum.
         let per_sideband = mode == Mode::Isb;
 
-        let presets = mode.filter_presets();
+        // An editor left open on another mode's chip has nothing to edit here.
+        if self.preset_edit.as_ref().is_some_and(|e| e.mode != mode) {
+            self.preset_edit = None;
+        }
+        let presets = sdroxide_types::filter_presets_with(mode, &self.filter_presets);
         if !presets.is_empty() {
             crate::chrome::menu_caption(ui, &tr!("topbar-presets"));
             ui.horizontal_wrapped(|ui| {
-                for &(label, plo, phi) in presets {
+                for (slot, (label, plo, phi)) in presets.into_iter().enumerate() {
                     let (plo, phi) = preset_edges(mode, plo, phi, self.cw_pitch_hz());
                     let on = (rx0.filter_lo - plo).abs() < 1.0 && (rx0.filter_hi - phi).abs() < 1.0;
                     let hint = if per_sideband {
                         tr!(
                             "topbar-binaural-preset",
-                            preset = label.to_string(),
+                            preset = label.clone(),
                             lo = format!("{plo:.0}"),
                             hi = format!("{phi:.0}")
                         )
                     } else {
                         format!("{plo:.0} … {phi:.0} Hz")
                     };
-                    if crate::chrome::chip(ui, on, label).on_hover_text(hint).clicked() {
+                    let hint = format!("{hint}\n{}", tr!("topbar-preset-right-click"));
+                    let resp = crate::chrome::chip(ui, on, label.as_str()).on_hover_text(hint);
+                    if resp.clicked() {
                         self.set_rx_filter(plo, phi, cmds);
+                    }
+                    if resp.secondary_clicked() {
+                        self.preset_edit = Some(PresetEdit { mode, slot, label, lo: plo, hi: phi });
                     }
                 }
             });
+            self.preset_editor(ui, cmds);
         }
 
         crate::chrome::menu_caption(
@@ -3224,6 +3267,79 @@ impl SdroxideApp {
                 self.set_rx_filter(lo, hi, cmds);
             }
         });
+    }
+
+    /// The editor a right-click on a preset chip opens, under the chips: the
+    /// chip's label and its two edges. Saving keeps it in
+    /// `filter_presets.json` in place of the built-in and selects it; Reset
+    /// puts the built-in back.
+    ///
+    /// Drawn inside the BW popup rather than as a menu of its own, so typing
+    /// into it is not a click outside the popup that would close both.
+    fn preset_editor(&mut self, ui: &mut egui::Ui, cmds: &mut Vec<Command>) {
+        let Some(edit) = self.preset_edit.as_mut() else { return };
+        let mode = edit.mode;
+        let max = mode.max_filter_hz();
+        let custom = self.filter_presets.iter().any(|c| c.mode == mode && c.slot == edit.slot);
+        let (mut save, mut reset, mut cancel, mut take) = (false, false, false, false);
+
+        crate::chrome::menu_caption(ui, &tr!("topbar-preset-edit"));
+        ui.horizontal(|ui| {
+            ui.label(tr!("topbar-preset-label"));
+            ui.add_sized([90.0, 22.0], egui::TextEdit::singleline(&mut edit.label).char_limit(8))
+                .on_hover_text(tr!("topbar-preset-label-hint"));
+        });
+        ui.horizontal(|ui| {
+            ui.label(tr!("topbar-preset-lo"));
+            ui.add_sized([70.0, 22.0], DragValue::new(&mut edit.lo).speed(10).range(-max..=max))
+                .on_hover_text(tr!("topbar-low-edge-hz-carrier"));
+            ui.label(tr!("topbar-preset-hi"));
+            ui.add_sized([70.0, 22.0], DragValue::new(&mut edit.hi).speed(10).range(-max..=max))
+                .on_hover_text(tr!("topbar-high-edge-hz-carrier"));
+        });
+        ui.horizontal_wrapped(|ui| {
+            take = ui
+                .button(tr!("topbar-preset-use-current"))
+                .on_hover_text(tr!("topbar-preset-use-current-hint"))
+                .clicked();
+            save = ui.button(tr!("topbar-preset-save")).clicked();
+            if custom {
+                reset = ui
+                    .button(tr!("topbar-preset-reset"))
+                    .on_hover_text(tr!("topbar-preset-reset-hint"))
+                    .clicked();
+            }
+            cancel = ui.button(tr!("topbar-preset-cancel")).clicked();
+        });
+
+        if take {
+            edit.lo = self.state.rx[0].filter_lo;
+            edit.hi = self.state.rx[0].filter_hi;
+        }
+        if save {
+            let (lo, hi) = preset_shape(mode, edit.lo, edit.hi);
+            let label = match edit.label.trim() {
+                "" => mode.filter_presets()[edit.slot].0.to_string(),
+                l => l.to_string(),
+            };
+            let preset =
+                sdroxide_types::CustomFilterPreset { mode, slot: edit.slot, label, lo, hi };
+            match self.filter_presets.iter_mut().find(|c| c.mode == mode && c.slot == edit.slot) {
+                Some(c) => *c = preset,
+                None => self.filter_presets.push(preset),
+            }
+            self.preset_edit = None;
+            crate::app::persist::persist_filter_presets(&self.filter_presets);
+            let (lo, hi) = preset_edges(mode, lo, hi, self.cw_pitch_hz());
+            self.set_rx_filter(lo, hi, cmds);
+        } else if reset {
+            let slot = edit.slot;
+            self.filter_presets.retain(|c| !(c.mode == mode && c.slot == slot));
+            self.preset_edit = None;
+            crate::app::persist::persist_filter_presets(&self.filter_presets);
+        } else if cancel {
+            self.preset_edit = None;
+        }
     }
 
     fn nr_button(&mut self, ui: &mut egui::Ui, cmds: &mut Vec<Command>) {
@@ -5856,6 +5972,19 @@ impl SdroxideApp {
         {
             self.show_settings = !self.show_settings;
         }
+        // The module windows, only while something is out of this window: a
+        // click brings every module window home, a right-click opens the list
+        // (which is also on `Ctrl+Alt+W`).
+        if self.module_windows_chip_wanted() {
+            let resp = chip_stretched(ui, self.show_windows, MODULE_WINDOWS_CHIP, extra)
+                .on_hover_text(tr!("topbar-windows-chip-hint"));
+            if resp.clicked() {
+                self.set_all_detached(false);
+                self.panel_floating = false;
+            } else if resp.secondary_clicked() {
+                self.show_windows = !self.show_windows;
+            }
+        }
         if chip_stretched(ui, self.help.open, &help, extra)
             .on_hover_text(tr!("topbar-user-manual-f1"))
             .clicked()
@@ -5882,7 +6011,10 @@ impl SdroxideApp {
     /// chips splitting its share of the packer's stretch evenly.
     fn windows_condensed(&mut self, ui: &mut egui::Ui, w: f32, cmds: &mut Vec<Command>) {
         let inner = w - 2.0 * crate::chrome::MODULE_MARGIN_X;
-        let (top, bottom) = (system_chip_labels_top(), system_chips_bottom_row(self.has_amp()));
+        let (top, bottom) = (
+            system_chip_labels_top(),
+            system_chips_bottom_row(self.has_amp(), self.module_windows_chip_wanted()),
+        );
         let (top, bottom) = (&top[..], &bottom[..]);
         let extra1 = ((inner - chip_row_w(ui, top)) / top.len() as f32).max(0.0);
         let extra2 = ((inner - chip_row_w(ui, bottom)) / bottom.len() as f32).max(0.0);
@@ -6025,14 +6157,27 @@ fn system_chip_labels_bottom_amp() -> [String; 8] {
 /// amplifier's chip only where there is one. The strip is packed to the
 /// pixel, and a chip nobody can use is width taken from every station without
 /// an amplifier.
-fn system_chips_bottom_row(has_amp: bool) -> Vec<String> {
+///
+/// `windows` adds the **▣** module-windows chip before HELP — only while a module
+/// is out of this window, so the ordinary arrangement pays no width for it (see
+/// [`SdroxideApp::module_windows_chip_wanted`]).
+fn system_chips_bottom_row(has_amp: bool, windows: bool) -> Vec<String> {
     let [mail, mem, scan, hfdl, grid, amp, settings, help] = system_chip_labels_bottom_amp();
-    if has_amp {
-        vec![mail, mem, scan, hfdl, grid, amp, settings, help]
+    let mut row = if has_amp {
+        vec![mail, mem, scan, hfdl, grid, amp, settings]
     } else {
-        vec![mail, mem, scan, hfdl, grid, settings, help]
+        vec![mail, mem, scan, hfdl, grid, settings]
+    };
+    if windows {
+        row.push(MODULE_WINDOWS_CHIP.to_string());
     }
+    row.push(help);
+    row
 }
+
+/// The module-windows chip's face: a drawn-looking square that every face this
+/// program ships carries.
+const MODULE_WINDOWS_CHIP: &str = "▣";
 
 /// The Display box's top row: the solar view, then the chips that choose what
 /// the panadapter draws — the last of those only on a front end with a
@@ -6553,6 +6698,23 @@ fn width_to_edges(mode: Mode, lo: f32, hi: f32, width: f32) -> (f32, f32) {
     if lo.abs() <= hi.abs() { (lo, lo + width) } else { (hi - width, hi) }
 }
 
+/// A custom preset's edges made into a passband the mode can use: low below
+/// high by at least the grips' floor, and a channel about the carrier for the
+/// modes whose filter is one, the same rule the edge fields follow.
+fn preset_shape(mode: Mode, lo: f32, hi: f32) -> (f32, f32) {
+    let max = mode.max_filter_hz();
+    let (lo, hi) = (lo.min(hi).clamp(-max, max), lo.max(hi).clamp(-max, max));
+    if mode.filter_symmetric() {
+        let half = lo.abs().max(hi.abs()).max(crate::input::MIN_FILTER_HZ / 2.0);
+        return (-half, half);
+    }
+    if hi - lo < crate::input::MIN_FILTER_HZ {
+        (lo, lo + crate::input::MIN_FILTER_HZ)
+    } else {
+        (lo, hi)
+    }
+}
+
 /// A preset's edges, once the operator's own station is accounted for.
 ///
 /// Taken as written everywhere but CW, where the table is drawn about the
@@ -6565,6 +6727,17 @@ fn preset_edges(mode: Mode, lo: f32, hi: f32, cw_pitch_hz: f32) -> (f32, f32) {
     }
     let half = (hi - lo).abs() / 2.0;
     (cw_pitch_hz - half, cw_pitch_hz + half)
+}
+
+/// What the BW popup's preset editor is holding: which chip, and the label and
+/// edges typed so far.
+#[derive(Debug, Clone)]
+pub(in crate::app) struct PresetEdit {
+    mode: Mode,
+    slot: usize,
+    label: String,
+    lo: f32,
+    hi: f32,
 }
 
 /// The BW chip's label: `BW 2.7k`, `BW 500`, `BW 1.2M`.
@@ -6965,8 +7138,9 @@ fn accent_chip_stretched(
 /// wider row plus the box's side margins. Measured against the live style
 /// rather than fixed, because a touched layout pads every chip out past its
 /// desktop width — see `the_condensed_system_box_fits_its_chips`.
-fn system_rows_w(ui: &egui::Ui, has_amp: bool) -> f32 {
-    chip_row_w(ui, &system_chip_labels_top()).max(chip_row_w(ui, &system_chips_bottom_row(has_amp)))
+fn system_rows_w(ui: &egui::Ui, has_amp: bool, windows: bool) -> f32 {
+    chip_row_w(ui, &system_chip_labels_top())
+        .max(chip_row_w(ui, &system_chips_bottom_row(has_amp, windows)))
         + 2.0 * crate::chrome::MODULE_MARGIN_X
 }
 
@@ -7335,6 +7509,17 @@ fn set_div_setting(cfg: &mut sdroxide_types::RadioConfig, element: &str, db: f64
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_custom_preset_is_a_usable_passband() {
+        // Edges typed the wrong way round are swapped.
+        assert_eq!(preset_shape(Mode::Usb, 2800.0, 200.0), (200.0, 2800.0));
+        // Too narrow opens to the grips' floor.
+        let (lo, hi) = preset_shape(Mode::Usb, 1000.0, 1010.0);
+        assert_eq!((lo, hi), (1000.0, 1000.0 + crate::input::MIN_FILTER_HZ));
+        // AM is a channel about the carrier: the wider edge sets both.
+        assert_eq!(preset_shape(Mode::Am, -2000.0, 4500.0), (-4500.0, 4500.0));
+    }
+
     use super::*;
 
     /// The real-world bug this exists to catch: minutes and seconds computed
@@ -8086,7 +8271,7 @@ mod tests {
         let mut out = None;
         ctx.run_ui(input, |ui| {
             let mut chips = Vec::new();
-            let width = system_rows_w(ui, has_amp);
+            let width = system_rows_w(ui, has_amp, false);
             let room =
                 crate::chrome::module_bare_h(ui, width, crate::chrome::MODULE_TALL_H, |ui| {
                     // Read before the rows are drawn: egui grows a Ui's
@@ -8100,7 +8285,7 @@ mod tests {
                         ui.spacing_mut().item_spacing =
                             egui::vec2(MODULE_ROW_SPACING, MODULE_ROW_SPACING);
                         let (top, bottom) =
-                            (system_chip_labels_top(), system_chips_bottom_row(has_amp));
+                            (system_chip_labels_top(), system_chips_bottom_row(has_amp, false));
                         for row in [&top[..], &bottom[..]] {
                             ui.horizontal(|ui| {
                                 for label in row {
@@ -8615,7 +8800,7 @@ mod tests {
         let tx = tx_rows_w_for(ui, mode.allows_voice_keyer(), side);
         let display = chip_row_w(ui, &DISPLAY_VIEW_CHIPS).max(chip_row_w(ui, &DISPLAY_TOOL_CHIPS))
             + 2.0 * crate::chrome::MODULE_MARGIN_X;
-        let system = system_rows_w(ui, false);
+        let system = system_rows_w(ui, false, false);
         vec![
             StripBox { w: freq_w, flex: 0.0, max_w: freq_w },
             StripBox { w: SMETER_W, flex: 3.0, max_w: f32::INFINITY },

@@ -8489,12 +8489,30 @@ impl Engine {
             SetVfo { vfo, hz } | TuneInSpan { vfo, hz } => {
                 self.stop_scan_for_operator();
                 let hz = hz.max(0.0);
+                let left = (vfo == self.state.active_vfo).then(|| {
+                    let rx = self.state.rx[0];
+                    (
+                        self.state.band,
+                        BandStackEntry {
+                            freq_hz: self.state.active_freq_hz(),
+                            mode: rx.mode,
+                            filter_lo: rx.filter_lo,
+                            filter_hi: rx.filter_hi,
+                        },
+                    )
+                });
                 match vfo {
                     Vfo::A => self.state.vfo_a_hz = hz,
                     Vfo::B => self.state.vfo_b_hz = hz,
                 }
                 if vfo == self.state.active_vfo {
                     self.state.band = Band::containing(hz);
+                    if let Some((old, entry)) = left
+                        && old != self.state.band
+                        && Band::containing(entry.freq_hz) == old
+                    {
+                        self.note_band_left(old, entry);
+                    }
                     self.follow_dial();
                     // In HFDL the dial and the panel's channel are two controls
                     // for one thing, and the operator turns the dial. Carry it
@@ -12384,8 +12402,16 @@ impl Engine {
         client.tune(hz);
     }
 
-    /// Surface a connect or a drop. The worker reports only when it changes.
+    /// Follow the far radio when it is tuned from its own side, and surface a
+    /// connect or a drop. The worker reports status only when it changes.
     fn poll_tci_client(&mut self) {
+        let Some(client) = self.tci_tune.as_ref() else { return };
+        if let Some(hz) = client.poll_heard() {
+            // The worker already counts this as sent. Marking it here too
+            // keeps `push_tci_client` from handing it straight back.
+            self.tci_tune_hz = hz;
+            self.apply(Command::SetVfo { vfo: self.state.active_vfo, hz: hz as f64 });
+        }
         let Some(client) = self.tci_tune.as_ref() else { return };
         let Some(status) = client.poll_status() else { return };
         if status.connected == self.tci_tune_connected && status.error == self.tci_tune_err {
@@ -14139,6 +14165,18 @@ impl Engine {
         let (lo, hi) = mode.default_filter_at(dial);
         (r.filter_lo, r.filter_hi) = (lo, hi);
         let snapshot = *r;
+        // **A transmitter already on the air does not stay keyed into a
+        // receive-only mode.** Selecting WEFAX mid-over would otherwise leave
+        // PTT or TUNE latched with the only controls that could release them
+        // gone from the screen, which is the state an operator cannot get out
+        // of — on a channel that mode exists to listen to, usually a broadcast
+        // one.
+        if rx == RxId::Main && mode.is_rx_only() && (self.state.tx.ptt || self.state.tx.tune) {
+            self.state.tx.ptt = false;
+            self.state.tx.tune = false;
+            self.sync_tx_state();
+            self.notice(&format!("{} is receive-only — the transmitter was unkeyed", mode.label()));
+        }
         if let Some(c) = self.chain_mut(rx) {
             c.build_for_mode(&snapshot, dial);
         }
@@ -14190,6 +14228,33 @@ impl Engine {
         }
     }
 
+    /// Put `entry` on top of `band`'s stack (or refresh the entry already on
+    /// that dial), as leaving the band does.
+    fn remember_band_entry(&mut self, band: Band, entry: BandStackEntry) {
+        let stack = self.stacks.entry(band).or_default();
+        match stack.iter().position(|e| (e.freq_hz - entry.freq_hz).abs() < 1.0) {
+            Some(i) => stack[i] = entry,
+            None => {
+                stack.insert(0, entry);
+                stack.truncate(3);
+            }
+        }
+    }
+
+    /// The operator's dial left `old` for another band without a band button
+    /// — a digital mode's band chip, which tunes straight to the band's
+    /// calling frequency, or a frequency typed in. Record where `old` was
+    /// left, as [`Self::change_band`] does: without it, 6 m left in FT8 kept
+    /// an older entry on its stack, and the next band press back to 6 m
+    /// recalled that instead (#762).
+    fn note_band_left(&mut self, old: Band, entry: BandStackEntry) {
+        self.remember_band_entry(old, entry);
+        if let Err(e) = sdroxide_config::save_bandstacks(&self.stacks) {
+            warn!("saving band stacks: {e}");
+        }
+        self.mark_shared_store_write();
+    }
+
     /// PowerSDR-style band button: same band = cycle the stack; different
     /// band = save the current entry, recall the target's top.
     fn change_band(&mut self, band: Band) {
@@ -14209,14 +14274,7 @@ impl Engine {
                 }
             }
         } else {
-            let stack = self.stacks.entry(cur_band).or_default();
-            match stack.iter().position(|e| (e.freq_hz - cur_entry.freq_hz).abs() < 1.0) {
-                Some(i) => stack[i] = cur_entry,
-                None => {
-                    stack.insert(0, cur_entry);
-                    stack.truncate(3);
-                }
-            }
+            self.remember_band_entry(cur_band, cur_entry);
         }
 
         let entry = self.stacks.get(&band).and_then(|s| s.first().copied()).unwrap_or_else(|| {
@@ -16923,6 +16981,22 @@ impl Engine {
             return;
         }
         if want_tx {
+            // **A receive-only mode cannot be keyed, by any route.** The chrome
+            // stops offering a PTT in WEFAX, NAVTEX and the rest (issue
+            // #239), and this is the half that makes the refusal true rather
+            // than cosmetic: a keyboard binding, a MIDI button, an external PTT
+            // line, a TCI client, a remote `SetPtt` or a digital burst all end
+            // here, and none of them can put a carrier on a broadcast channel
+            // whose mode has nothing to modulate.
+            //
+            // It is asked of the *transmitting* receiver — the main one — for
+            // the reason the whole transmit chain asks it: the sub receiver is
+            // a second pair of ears, and what it is listening to never decides
+            // what is sent.
+            if self.state.rx[0].mode.is_rx_only() {
+                let mode = self.state.rx[0].mode;
+                return self.deny_tx(&format!("{} is a receive-only mode", mode.label()));
+            }
             // The SWR latch comes before every other rail, including the
             // station interlock. It is a pure state check with no side effects
             // to unwind, and it is the one refusal that says the antenna system

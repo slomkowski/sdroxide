@@ -512,6 +512,18 @@ pub fn save_hfdl_channels(khz: &[u32]) -> Result<(), ConfigError> {
     save_json("hfdl_channels.json", &khz)
 }
 
+/// The operator's own receive filter presets (`filter_presets.json`), each
+/// standing in for one of a mode's built-in chips. A missing file is none.
+pub fn load_filter_presets() -> Vec<sdroxide_types::CustomFilterPreset> {
+    load_json_list("filter_presets.json")
+}
+
+pub fn save_filter_presets(
+    presets: &[sdroxide_types::CustomFilterPreset],
+) -> Result<(), ConfigError> {
+    save_json("filter_presets.json", &presets)
+}
+
 /// Load just the remote-access credentials.
 ///
 /// Read fresh rather than cached: the server calls this once per connection, so
@@ -1559,6 +1571,37 @@ pub struct Profile {
     pub stacks: BandStacks,
 }
 
+/// Which radios keep the band/mode selector docked, by roster id, and whether it
+/// was left showing (`false`: docked, then hidden).
+pub fn load_band_dock() -> std::collections::BTreeMap<u32, bool> {
+    load_json("band_dock.json")
+}
+
+pub fn save_band_dock(map: &std::collections::BTreeMap<u32, bool>) -> Result<(), ConfigError> {
+    save_json("band_dock.json", map)
+}
+
+/// Where each tool window was last left — in its own OS window or inside the
+/// main one, and where that OS window was — by the tool's id.
+pub fn load_tool_windows() -> std::collections::BTreeMap<String, sdroxide_types::DetachedState> {
+    load_json("tool_windows.json")
+}
+
+pub fn save_tool_windows(
+    map: &std::collections::BTreeMap<String, sdroxide_types::DetachedState>,
+) -> Result<(), ConfigError> {
+    save_json("tool_windows.json", map)
+}
+
+/// The saved window arrangements — see [`sdroxide_types::Workspace`].
+pub fn load_workspaces() -> Vec<sdroxide_types::Workspace> {
+    load_json_list("workspaces.json")
+}
+
+pub fn save_workspaces(workspaces: &[sdroxide_types::Workspace]) -> Result<(), ConfigError> {
+    save_json("workspaces.json", workspaces)
+}
+
 /// The named profiles defined on this station. Station scope, like the band
 /// stacks: a profile is a way of working the station, not a thing a single
 /// radio owns.
@@ -1666,7 +1709,7 @@ fn load_json_migrated<T: serde::de::DeserializeOwned + Default>(
     }
 }
 
-fn save_json<T: serde::Serialize>(file: &str, value: &T) -> Result<(), ConfigError> {
+fn save_json<T: serde::Serialize + ?Sized>(file: &str, value: &T) -> Result<(), ConfigError> {
     let dir = config_dir()?;
     let text = serde_json::to_string_pretty(value).expect("serialize");
     write_atomic(&dir, file, &text)
@@ -3361,6 +3404,19 @@ mod tests {
         save_hfdl_channels(&[5_451, 8_843, 11_184]).unwrap();
         assert!(root.join("hfdl_channels.json").exists());
         assert_eq!(load_hfdl_channels(), vec![5_451, 8_843, 11_184]);
+
+        // Custom filter presets round-trip the same way.
+        assert!(load_filter_presets().is_empty(), "no file, no custom presets");
+        let preset = sdroxide_types::CustomFilterPreset {
+            mode: sdroxide_types::Mode::Usb,
+            slot: 1,
+            label: "Rag".into(),
+            lo: 100.0,
+            hi: 3000.0,
+        };
+        save_filter_presets(std::slice::from_ref(&preset)).unwrap();
+        assert!(root.join("filter_presets.json").exists());
+        assert_eq!(load_filter_presets(), vec![preset]);
 
         unsafe { std::env::remove_var("SDROXIDE_CONFIG_DIR") };
     }

@@ -195,7 +195,10 @@ pub use limerfe::{
 };
 pub use memory::{BandStackEntry, MemoryChannel, MemoryFolder, MemorySort, RttyMemory};
 pub use meters::{Meters, OVERLOAD_FRACTION, PsMeter, TxMeters, TxTelemetry};
-pub use mode::{AgcMode, Mode, NrEngine, NrLevel, NrStrength, SlotTiming};
+pub use mode::{
+    AgcMode, CustomFilterPreset, Mode, NrEngine, NrLevel, NrStrength, SlotTiming,
+    filter_presets_with,
+};
 pub use morse_trainer::{ADVANCE_RUN, Answer, KOCH_ORDER, MorseProgress, START_UNLOCKED};
 pub use netcfg::{
     ClusterConfig, Credentials, FeedConfig, FreeDvReporterConfig, LookupProvider, NetworkConfig,
@@ -302,8 +305,9 @@ pub use tx_voice::{
     TxVoiceTest,
 };
 pub use ui::{
-    AmpDocked, BandplanKind, ChromeStyle, FontSize, LayoutMode, SmeterStyle, Solar3dWindow,
-    SpectrumDetail, Speed, UiLanguage, UiSettings, UiTheme,
+    AmpDocked, BandplanKind, ChromeStyle, DetachableModule, DetachedState, DetachedWindow,
+    FontSize, LayoutMode, SmeterStyle, Solar3dWindow, SpectrumDetail, Speed, UiLanguage,
+    UiSettings, UiTheme, WORKSPACE_MAX, Workspace,
 };
 pub use vara::{VARA_TRANSCRIPT_MAX, VaraBw, VaraHolder, VaraLine, VaraLineKind, VaraStatus};
 pub use vdl2::{

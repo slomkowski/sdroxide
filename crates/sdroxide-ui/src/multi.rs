@@ -472,8 +472,20 @@ impl MultiApp {
     /// The ⊞ toggle: open a pane for radio `id`, or close the one it has.
     fn toggle_split(&mut self, id: u32, ctx: &egui::Context) {
         if let Some(k) = self.panes.iter().position(|&p| p == id) {
-            // The last pane is not a split; it stays.
-            if self.panes.len() > 1 {
+            // The last pane is not a split; it stays. Its ⊞ used to do
+            // nothing at all, and that is the button an operator reaches for
+            // first, on the radio already on screen (#763): it opens the split
+            // with the next radio instead.
+            if self.panes.len() == 1 {
+                if let Some(other) = self
+                    .tabs
+                    .iter()
+                    .find(|t| t.id != id && t.attached_to.is_none())
+                    .map(|t| t.id)
+                {
+                    self.panes.push(other);
+                }
+            } else {
                 self.panes.remove(k);
                 // The keyboard must stay on a visible radio: hand it to the
                 // pane that slid into the closed one's place.
@@ -1353,6 +1365,22 @@ impl eframe::App for MultiApp {
                     if ti != self.focused && pos.x >= left && pos.x < left + col_w + gap {
                         self.focus_tab(ti, &ctx);
                     }
+                }
+            }
+        }
+        // The undocked-module windows are the **shell's** to emit: once, for the
+        // focused radio, every frame, whatever pane or tab is on screen. The app
+        // says which windows it wants (`detached_wanted`); the shell emits those,
+        // so a window that is wanted is always emitted — a tiling compositor
+        // never sees it torn down and re-mapped when the radio or the mode
+        // changes under it.
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let app = &mut self.tabs[self.focused].app;
+            let want = app.detached_wanted();
+            for module in sdroxide_types::DetachableModule::ALL {
+                if want[module.index()] {
+                    app.show_detached_module(module, &ctx, now);
                 }
             }
         }
