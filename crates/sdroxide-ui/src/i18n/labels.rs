@@ -17,11 +17,11 @@ use sdroxide_types::{
 use sdroxide_types::{
     AgcMode, AirspyGain, AisKind, AlertEvent, AudioRouting, ButtonMode, ContestMode, ConverterTx,
     CwEngine, DecodeSort, DiversityMode, DxpedMode, FailSafe, FtpSecurity, HpsdrFilterBoard,
-    HpsdrIoRxInput, HydraSdrGain, IcomRxSource, IcomScopeSpan, IsmFamily, IsmProtocol, Js8Speed,
-    LimeAuxRole, LookupProvider, MailFolder, MemorySort, MouseButton, NrLevel, NrStrength,
-    OrbitRings, QsoStep, RdsStandard, Region, RelativeMode, RelayLink, RelayRole, RfeChannel,
-    RfeLink, RfeModeControl, RifpEncoding, ScanKind, ScanResume, SenseLine, Shift, Speed,
-    TlsVerify, ToneMode, TxVoiceStage, UploadNaming, WheelAction,
+    HpsdrIoRxInput, HydraSdrGain, IcomRxSource, IcomScopeSpan, IsmFamily, IsmProtocol,
+    Js8AutoReplyTo, Js8Speed, LimeAuxRole, LookupProvider, MailFolder, MemorySort, MouseButton,
+    NrLevel, NrStrength, OrbitRings, QsoStep, RdsStandard, Region, RelativeMode, RelayLink,
+    RelayRole, RfeChannel, RfeLink, RfeModeControl, RifpEncoding, ScanKind, ScanResume, SenseLine,
+    Shift, Speed, TlsVerify, ToneMode, TxVoiceStage, UploadNaming, WheelAction,
 };
 
 use super::tr;
@@ -190,6 +190,7 @@ impl Tr for TrUsdxAudio {
     fn tr(self) -> String {
         match self {
             TrUsdxAudio::OneCable => tr!("tr-usdx-audio-one-cable"),
+            TrUsdxAudio::OneCableMute => tr!("tr-usdx-audio-one-cable-mute"),
             TrUsdxAudio::SoundCard => tr!("tr-usdx-audio-sound-card"),
         }
     }
@@ -674,6 +675,16 @@ impl Tr for IsmProtocol {
     }
 }
 
+impl Tr for Js8AutoReplyTo {
+    fn tr(self) -> String {
+        match self {
+            Js8AutoReplyTo::Sender => tr!("js8-auto-reply-to-sender"),
+            Js8AutoReplyTo::Group => tr!("js8-auto-reply-to-group"),
+            Js8AutoReplyTo::AsWritten => tr!("js8-auto-reply-to-as-written"),
+        }
+    }
+}
+
 impl Tr for Js8Speed {
     fn tr(self) -> String {
         match self {
@@ -918,6 +929,7 @@ impl Tr for ScanKind {
         match self {
             ScanKind::Memories => tr!("scan-kind-memories"),
             ScanKind::Range => tr!("scan-kind-range"),
+            ScanKind::Panorama => tr!("scan-kind-panorama"),
         }
     }
 }

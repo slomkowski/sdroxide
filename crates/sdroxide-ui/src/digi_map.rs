@@ -88,13 +88,12 @@ pub struct ListPin {
 const PIN_FADE_FLOOR: f32 = 0.35;
 
 /// The list's stations as map dots: full brightness when just heard, dimming
-/// over [`STATION_FADE_S`] to [`PIN_FADE_FLOOR`] for as long as the list keeps
-/// them.
-pub fn pin_stations(pins: &[ListPin], now_utc: i64) -> Vec<DigiStation> {
+/// over `fade_s` to [`PIN_FADE_FLOOR`] for as long as the list keeps them.
+pub fn pin_stations(pins: &[ListPin], now_utc: i64, fade_s: f64) -> Vec<DigiStation> {
     pins.iter()
         .map(|p| {
             let age = (now_utc - p.slot_utc).max(0) as f64;
-            let fade = (1.0 - age / STATION_FADE_S).clamp(PIN_FADE_FLOOR as f64, 1.0) as f32;
+            let fade = (1.0 - age / fade_s.max(1.0)).clamp(PIN_FADE_FLOOR as f64, 1.0) as f32;
             DigiStation {
                 lat: p.lat,
                 lon: p.lon,
@@ -342,7 +341,7 @@ mod tests {
     #[test]
     fn a_pinned_station_dims_with_age_but_never_goes_out() {
         let pin = |slot_utc| ListPin { call: Arc::from("DL1ABC"), lat: 50.0, lon: 10.0, slot_utc };
-        let dots = pin_stations(&[pin(1000), pin(1000 - 60), pin(1000 - 3600)], 1000);
+        let dots = pin_stations(&[pin(1000), pin(1000 - 60), pin(1000 - 3600)], 1000, 120.0);
         assert_eq!(dots[0].fade, 1.0);
         assert!((dots[1].fade - 0.5).abs() < 1e-6);
         assert_eq!(dots[2].fade, PIN_FADE_FLOOR);

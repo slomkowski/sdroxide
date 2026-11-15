@@ -473,6 +473,8 @@ settings-add-radio-computer = Aggiungi una radio su questo computer
 settings-radio-s-settings-are-below = Le impostazioni di questa radio sono qui sotto. Trascina per spostarla lungo la barra.
 settings-switch-radio-dialog-follows-drag = Passa a questa radio (la finestra segue). Trascina per spostarla lungo la barra.
 settings-tx = ● TX
+settings-station-radio = Stazione:
+settings-station-radio-tip = La radio della stazione. Esegue i servizi di rete della stazione (flussi di spot, rotore, amplificatore, commutatore TX/RX) e riceve le impostazioni della riga di comando, per questo resta nell'elenco. Per metterla a riposo, spegnila con COLLEGAMENTO; per usare altro hardware, scegli un'altra interfaccia qui sotto.
 settings-mute-radio-s-audio = Silenzia l'audio di questa radio
 settings-link = COLLEGAMENTO
 settings-close-radio-configuration-kept = Chiudi questa radio (la sua configurazione viene conservata)
@@ -601,6 +603,10 @@ settings-controls-none = — nessuno —
 
 settings-general-system-default = Predefinito di sistema
 settings-general-remote-access = Accesso remoto
+settings-general-signed-in-station = Stazione con accesso effettuato
+settings-general-sign-out = {" "}ESCI{" "}
+settings-general-sign-out-forgets-device = Dimentica l'accesso di questo dispositivo. La stazione lo chiederà di nuovo alla prossima connessione; questa resta attiva finché non la chiudi.
+settings-general-password-kept-no-cookie = In questo browser viene ricordata una password per { $stations }, perché non è stato fornito alcun cookie di accesso. Le stazioni più vecchie fanno così; non è la stessa cosa.
 settings-general-what-remote-client-browser-page = Ciò che un client remoto — la pagina nel browser, oppure un altro sdroxide avviato con --connect — deve fornire prima che questa stazione lo lasci operare. Vale in modalità server (--server); il prossimo accesso riprende una modifica, senza riavvio.
 settings-general-username = Nome utente
 settings-general-password = Password
@@ -984,7 +990,6 @@ settings-wavelog-plain-http-address-internet-api = http:// semplice verso un ind
 settings-wavelog-trusted-cert = Certificato attendibile
 settings-wavelog-forget-certificate = Dimentica questo certificato
 settings-wavelog-go-back-ordinary-checking-against = Torna al normale controllo sulle autorità di certificazione pubbliche — per un server che ora ha un certificato regolare.
-settings-wavelog-connection-check-runs-machine-radio = Il controllo della connessione viene eseguito sulla macchina a cui è collegata la radio — usa lì le impostazioni per provarlo ed elencare le ubicazioni della stazione.
 settings-wavelog-server-presented-certificate-sha-256 = Il server ha presentato questo certificato (SHA-256):
 settings-wavelog-compare-your-server-s-e = Confrontalo con quello del tuo server — ad es. `openssl x509 -noout -fingerprint -sha256 -in cert.pem` — e consideralo attendibile solo se coincidono. Da quel momento viene accettato questo esatto certificato e ogni altro viene rifiutato.
 settings-wavelog-trust-certificate = Considera attendibile questo certificato
@@ -1744,15 +1749,6 @@ settings-radio-corrects-reference-oscillator-applied-when = Corregge l'oscillato
 settings-radio-receive-only-below-adc-s = Solo ricezione. Sotto il limite di Nyquist dell'ADC l'antenna viene campionata direttamente e la risintonia è istantanea, perché non c'è un convertitore hardware di discesa — tutto il flusso dell'ADC viene convertito in banda base dall'host. Sopra di esso il ricevitore passa automaticamente al suo sintonizzatore R828D e alla SMA VHF, quindi entrambe le antenne devono essere collegate. Il VHF richiede un clock ADC di 32,4 Msps o più perché la IF del sintonizzatore possa stare dentro, e a clock sotto 48 Msps resta un vuoto tra le due gamme che nulla può raggiungere. Ogni impostazione qui ha effetto subito — non c'è un pulsante Applica da premere.
 settings-radio-device = Dispositivo
 settings-radio-no-devices-press-rescan = nessun dispositivo — premi Riesamina
-settings-radio-six-rates-are-six-different =
-    Le sei frequenze sono sei immagini FPGA diverse, non un registro — ed è per questo che nulla nel protocollo di ELAD seleziona tra di esse, e perché ciò che questa impostazione significa dipende dal modello.
-
-    FDM-S1 / FDM-S2: un comando. Il loro FPGA viene caricato dal computer a ogni accensione, e sdroxide esegue il caricatore elad-firmware di ELAD per inserirvi l'immagine di questa frequenza. Senza quel caricatore installato un campionatore non invia alcun campione, e sdroxide lo dice sullo schermo.
-
-    FDM-DUO: non un comando. La radio avvia il proprio FPGA e arriva alla frequenza in cui si è accesa o in cui l'ha lasciata FDM-SW2 l'ultima volta (192 kHz su una nuova), e questa impostazione dice soltanto come viene LETTO il flusso. Se sbagliata, il panadapter ha semplicemente la larghezza sbagliata, con ogni frequenza al suo interno scalata di conseguenza.
-
-    La frequenza reale del flusso viene misurata un paio di secondi dopo l'avvio, e un'incoerenza viene segnalata sullo schermo. Ha effetto con Applica.
-settings-radio-fdm-s-fpga-image-loaded = FDM-S: l'immagine FPGA caricata — FDM-DUO: come viene letto il flusso
 settings-radio-receiver-s-input-pad-one = L'attenuatore d'ingresso del ricevitore — un passo, in più o in meno. Lo stesso comando del cursore Guadagno della finestra principale.
 settings-radio-pre-selection-filters = Filtri di preselezione
 settings-radio-low-pass-bank-front-adc = Il banco di passa-basso davanti all'ADC. Escluderlo dà la vista più ampia e il comportamento peggiore vicino a segnali forti fuori banda — un trasmettitore di radiodiffusione a qualche miglio di distanza metterà immagini su tutta la banda. Lascialo attivo a meno che tu non stia deliberatamente ascoltando fuori dalla gamma filtrata.
@@ -1879,7 +1875,13 @@ settings-radio-no-rsps-press-rescan-needs = nessun RSP — premi Riesamina (rich
 settings-radio-both-tuners-running-api-fixes = Con entrambi i sintonizzatori attivi, l'API fissa l'ADC a 6 MHz e restituisce 2 Msps da una IF bassa — quindi 2 Msps è l'ampiezza più larga, e quelle più strette sono questa ridotta. Ha effetto con Applica.
 settings-radio-rates-below-2-msps-run = Le frequenze sotto 2 Msps fanno girare l'ADC a 2 Msps e riducono nel servizio. Ha effetto con Applica.
 settings-radio-reduced-adc-resolution = {"  "}(risoluzione ADC ridotta)
+topbar-sdrplay-if-hint = Un sintonizzatore a FI bassa (1,620 MHz) invece di FI zero: niente picco DC, perdita dell'OL o immagine al centro. Predefinito fino a 2 Msps; una velocità maggiore va a FI zero, e un clic lì passa a 2 Msps a FI bassa. Cambiare riapre la radio.
+topbar-sdrplay-if-low-hint = FI bassa (1,620 MHz): niente picco DC, perdita dell'OL o immagine al centro. Clic: FI zero, per velocità oltre 2 Msps.
+topbar-sdrplay-if-zero-hint = FI zero: picco DC, perdita dell'OL e immagine al centro sembrano segnali. Riduci la banda a 2 Msps per usare la FI bassa senza questi artefatti: clic.
+topbar-sdrplay-if-dual = Un RSPduo con entrambi i sintonizzatori è già a FI bassa
 settings-radio-if-bandwidth = Larghezza di banda IF
+settings-radio-low-if = FI bassa
+settings-radio-low-if-check = FI 1,620 MHz fino a 2 Msps (come SDRuno); velocità maggiori a FI zero
 settings-radio-tuner-s-analog-filter-auto = Il filtro analogico del sintonizzatore. Automatico sceglie il più largo che entra nella frequenza di campionamento. Ha effetto con Applica.
 settings-radio-rsp-s-own-if-gain = L'anello di guadagno IF proprio dell'RSP, eseguito dal servizio API. Disattivato restituisce il cursore del guadagno IF a te — l'impostazione per le misure e per i modi digitali a segnale debole.
 settings-radio-agc-set-point = Punto di riferimento dell'AGC
@@ -2036,6 +2038,8 @@ topbar-bar-trace = barra / traccia
 topbar-needle-bar-trace = ago / barra / traccia
 topbar-swap-vfos = Scambia i VFO
 topbar-copy-b = Copia A in B
+topbar-clip = Appunti: sinistro riempie / destro svuota
+topbar-clip-full = Appunti: sinistro incolla { $freq } ({ $mode }) / destro svuota
 topbar-second-receiver-right-ear-tunes = Secondo ricevitore, nell'orecchio destro. Si sintonizza indipendentemente da A/B — i suoi comandi compaiono nel modulo SUB, e la sua banda passante sulla waterfall.
 topbar-band-plan = , dal piano di banda
 topbar-repeater-shift-following-band-plan = Spostamento ripetitore: segue il piano di banda, che per questa frequenza non ha spostamento — simplex
@@ -2069,12 +2073,12 @@ topbar-return-selector-top-bar-popup = Riporta il selettore nel popup della barr
 topbar-dec-off = DEC off
 topbar-vol = Vol
 topbar-counted-steps-not-decibels-what =
-
+    {""}
 
     Contato in passi, non in decibel: quanto valga un passo è affare del ricevitore, e su un SDRplay dipende anche dalla banda. Il verso giusto resta più guadagno.
 topbar-gain = Guadagno
 topbar-plutosdr-s-own-agc-setting =
-
+    {""}
 
     L'AGC proprio del PlutoSDR imposta questo guadagno, quindi muovere il cursore non fa nulla. Imposta Impostazioni → Radio → AGC su Manuale per controllarlo da qui.
 topbar-agc-hang-time-click-cycle = Tempo di tenuta dell'AGC — clicca per scorrere: Off / Lento / Medio / Veloce
@@ -2216,6 +2220,7 @@ topbar-how-many-signals-model-reads = Quanti segnali il modello legge contempora
 topbar-spots = SPOT
 topbar-save-skimmer-s-spot-list = Salva l'elenco spot dello skimmer su un file
 topbar-show-hide-full-band-waterfall = Mostra/nascondi la striscia della waterfall a banda piena sopra il panadapter — tutto ciò che questo ricevitore può vedere in una volta
+    Ricevitore a banda stretta: SCAN → PANO percorre un intervallo e qui ne fa una panoramica.
 topbar-spectrum-waterfall-either-layer-both = Spettro e waterfall — uno dei due livelli, entrambi, o nessuno. Acceso quando entrambi sono visibili.
 topbar-spectrum = SPETTRO
 topbar-show-spectrum = MOSTRA SPETTRO
@@ -2243,9 +2248,14 @@ topbar-width-force-right-now-whatever = La larghezza in vigore in questo momento
 topbar-keep-floor-ceiling-set-best = Mantieni il pavimento/soffitto impostati per il miglior contrasto della waterfall — riassestati dopo un cambio di banda, dopo uno spostamento o uno zoom, e quando i livelli derivano. Attivalo per adattare subito; disattivalo per tenere i livelli dove li hai impostati.
 topbar-keep-tuned-frequency-middle-panadapter = Mantieni la frequenza sintonizzata al centro del panadapter: la finestra scorre sotto la sintonia anziché far saltare l'immagine di un'intera ampiezza quando sintonizzi oltre il bordo. Attivalo per centrare subito; disattivalo per spostare e zoomare dove vuoi.
 topbar-spectrum-floor-ceiling-fft-size = Pavimento / soffitto dello spettro e dimensione della FFT
-topbar-level-drawn-bottom-spectrum-darkest = Il livello disegnato in fondo allo spettro e come colore più scuro della waterfall. Alzalo finché il rumore di fondo appena si scurisce. Impostarlo disattiva FIT.
+topbar-level-drawn-bottom-spectrum-darkest = Il livello disegnato in fondo allo spettro e come colore più scuro della waterfall. Alzalo finché il rumore di fondo appena si scurisce. Con FIT attivo, sposta invece il livello di FIT, e FIT resta attivo.
 topbar-ceil = soffitto{" "}
-topbar-level-drawn-top-bring-down = Il livello disegnato in cima. Abbassalo finché il segnale più forte che ti interessa non raggiunge il colore pieno. Impostarlo disattiva FIT.
+topbar-waterfall-mean-not-peak = La cascata come potenza media (Welch) invece del picco: rumore calmo, stessi segnali. Un punto CW più corto di una riga o una portante più stretta di una colonna appare più debole.
+topbar-welch-time-constant = Per quanto tempo WELCH fa la media, per la cascata e la linea dello spettro: più lungo è più calmo e mostra un cambiamento più tardi.
+topbar-waterfall-reassign = REASSIGN: la cascata come spettrogramma riassegnato (Auger e Flandrin 1995): la potenza di ogni cella viene spostata sulla frequenza in cui è centrata, così una portante o un tono è una linea netta invece di una banda sfumata. L'alternativa a WELCH; il rumore resta altrettanto calmo.
+topbar-reassign-dim = Quanto più scuro REASSIGN disegna ciò che non ha spostato su una linea: il rumore e ciò che resta sotto la soglia. 0 lo disegna come WELCH; più alto lascia le linee su fondo scuro.
+topbar-level-drawn-top-bring-down = Il livello disegnato in cima. Abbassalo finché il segnale più forte che ti interessa non raggiunge il colore pieno. Con FIT attivo, sposta invece il livello di FIT, e FIT resta attivo.
+topbar-fit-shift = Di quanto è spostato il livello di FIT su questo cursore. FIT mantiene lo spostamento su ogni banda; riattivare FIT lo azzera.
 topbar-fft-size = DIMENSIONE FFT
 topbar-flip = CAPOVOLGI
 topbar-scroll-waterfall-upwards-newest-row = Fai scorrere la waterfall verso l'alto — riga più recente in basso (V)
@@ -2273,6 +2283,9 @@ topbar-user-manual-f1 = Manuale utente (F1)
 topbar-range-was-typed-settings-radio = Quell'intervallo è stato scritto in Impostazioni ▸ Radio ▸ Gamma RX, non riportato dalla radio. Allargalo, oppure svuota la casella per usare ciò che il dispositivo riferisce di sé.
 topbar-what-device-reports-about-itself = È ciò che il dispositivo riferisce di sé. Se la radio copre davvero questa banda, indica il suo intervallo reale in Impostazioni ▸ Radio ▸ Gamma RX.
 topbar-band = BANDA
+topbar-recent = RECENTI
+topbar-recent-empty =
+    Si riempie dopo 3 s su una postazione
 topbar-mode = MODO
 topbar-digital = DIGITALE
 
@@ -2456,8 +2469,6 @@ topbar-recording = registrazione
 topbar-sql = sql
 topbar-stations = stazioni
 topbar-caption-reaction = reazione
-topbar-caption-scroll = scorrimento
-topbar-caption-surface = superficie
 topbar-caption-flow = flusso
 topbar-caption-detail = dettaglio
 topbar-floor = pavimento
@@ -3720,6 +3731,201 @@ js8-message = Messaggio…
 
 ## logbook (src/app/logbook.rs)
 
+palette-hint = Vai a… una modalità, una banda, una finestra, un'impostazione, una memoria o una frequenza (14.074)
+palette-nothing = nulla con questo nome
+palette-group-window = Finestra
+palette-group-settings = Impostazioni
+palette-group-memory = Memoria
+palette-group-tune = Sintonia
+palette-tune-to = Sintonizza su { $mhz } MHz
+palette-win-bands = Condizioni di banda
+palette-win-awards = Premi
+palette-win-windows = Elenco finestre
+check-open = VERIFICA STAZIONE
+    .hint = Una pagina che dice cosa è in ordine e cosa no — nominativo, collegamento radio, ricevitore, audio, orologio, consultazioni — con un pulsante su ogni riga che porta dove si sistema. Legge ciò che il programma già sa; non misura nulla e non trasmette nulla.
+check-title = VERIFICA STAZIONE
+check-verdict-ok = Qui non serve alcuna attenzione.
+check-verdict-warn = Funziona, ma c'è qualcosa da guardare.
+check-verdict-fail = Qualcosa non funzionerà finché non viene risolto.
+check-fix-settings = IMPOSTAZIONI
+check-fix-unmute = RIATTIVA
+check-footnote = Letto da ciò che il programma sa in questo momento. Nulla viene trasmesso e nulla viene misurato di nuovo; una riga che dice «non misurato» non è stata verificata.
+check-callsign = Nominativo
+check-callsign-missing = Nessun nominativo impostato. I modi digitali non trasmetteranno, i contatti vengono registrati senza nominativo di stazione, e spot e avvisi non possono capire quali messaggi sono per te.
+check-callsign-odd = «{ $call }» non sembra un nominativo.
+check-grid = Quadrato locatore
+check-grid-missing = Nessun quadrato locatore impostato. Distanze, rilevamenti, le mappe e lo scambio di FT8 ne hanno bisogno.
+check-grid-odd = «{ $grid }» non è un locatore Maidenhead — quattro o sei caratteri, come JN48 o JN48qm.
+check-link = Collegamento radio
+check-link-ok = La radio è collegata e si è identificata.
+check-link-silent = Nessuna radio ha ancora risposto. Se non cambia in pochi secondi, la radio scelta nelle Impostazioni non è quella collegata oppure è spenta.
+check-receiver = Ricevitore
+check-receiver-ok = In ricezione: arriva lo spettro.
+check-receiver-never = Nessuno spettro è arrivato dall'avvio del programma.
+check-receiver-stalled = Da { $seconds } s non arriva nulla dal ricevitore. Il dispositivo ha smesso di trasmettere i dati — un cavo, una porta USB andata in sospensione o un altro programma che se ne è impossessato.
+check-level = Livello di ingresso
+check-level-ok = Il convertitore non è sovraccarico.
+check-level-overload = Il convertitore del ricevitore sta tosando. Tutto ciò che sente è distorto, soprattutto i segnali forti — abbassa il guadagno RF o disattiva un preamplificatore.
+check-audio = Audio della radio
+check-audio-ok = Nessun problema segnalato con le schede audio della radio.
+check-muted = Altoparlante
+check-muted-off = Il ricevitore non è silenziato.
+check-muted-on = Il ricevitore è silenziato, per questo non si sente nulla.
+check-transmit = Trasmissione
+check-transmit-ok = Questa radio può trasmettere.
+check-transmit-rx-only = Solo ricezione: questa radio, o il modo in cui è collegata, non ha un trasmettitore che il programma possa attivare.
+check-clock = Orologio del computer
+check-clock-unknown = Non misurato. Ascolta per un minuto una frequenza FT8 affollata; le stazioni decodificate lì diranno quanto è fuori questo orologio.
+check-clock-ok = { $offset } s rispetto alle stazioni sentite in FT8 — entro la tolleranza.
+check-clock-marginal = { $offset } s rispetto alle stazioni sentite in FT8. Ancora decodificabile, ma conviene correggerlo: su FT4 e FT2 costa già contatti.
+check-clock-bad = { $offset } s rispetto alle stazioni sentite in FT8. Abbastanza fuori perché gli altri non ti decodifichino e tu decodifichi poco — imposta l'orologio del computer da un server dell'ora.
+check-lookup = Ricerca nominativo
+check-lookup-ok = È configurato un callbook.
+check-lookup-none = Nessun callbook configurato, quindi nomi e locatori non vengono compilati per te. Facoltativo.
+check-spots = Flussi di spot
+check-spots-ok = { $n } flusso/i attivo/i.
+check-spots-none = Nessun flusso di spot attivo, quindi nulla viene segnato sul panoramica. Facoltativo.
+welcome-title = BENVENUTO
+welcome-open = GUIDA DI BENVENUTO
+    .hint = La guida del primo avvio di nuovo: cosa impostare, cosa di solito va storto e cosa c'è nel programma.
+welcome-step-welcome = Benvenuto
+welcome-step-station = Stazione
+welcome-step-radio = Radio
+welcome-step-transmit = Prima di trasmettere
+welcome-step-online = Online
+welcome-step-tour = Giro
+welcome-step-check = Verifica
+welcome-back = ◀ INDIETRO
+welcome-next = AVANTI ▶
+welcome-finish = FINE
+    .hint = Chiude la guida e non la mostra più all'avvio. Resta disponibile in Impostazioni → Generali.
+welcome-reopen-note = Impostazioni → Generali la riporta.
+welcome-now = Situazione attuale
+welcome-hello = Benvenuto in SDR Oxide
+welcome-intro = Un ricetrasmettitore definito dal software: panoramica e waterfall, tutti i modi vocali e digitali da SSB a FT8, JS8, SSTV e Winlink, un logbook, mappe, flussi di spot — per SDR e per ricetrasmettitori tradizionali, qui o da un'altra macchina.
+welcome-intro-how = Questa guida richiede pochi minuti. Chiede le due cose senza le quali il programma non può funzionare, ti aiuta a collegare la radio, avvisa dei problemi in cui di solito incappano i principianti e mostra dove si trova tutto. Ogni pagina si può saltare e completare più tardi.
+welcome-language-note = Cambia subito la lingua del programma. Anche in Impostazioni → Interfaccia.
+welcome-intro-safe = Qui nulla trasmette
+    .hint = La guida apre solo impostazioni e finestre. Il programma non attiva mai il trasmettitore finché non premi qualcosa che dichiara di farlo.
+welcome-station-why = Il tuo nominativo e il tuo locatore Maidenhead sono letti ovunque: i modi digitali li inseriscono in ogni messaggio (e non trasmettono senza nominativo), il logbook li scrive in ogni contatto, le mappe e le distanze partono dal locatore, e spot e avvisi usano il nominativo per capire quali messaggi sono per te.
+welcome-station-save-note = SALVA li memorizza; le stesse caselle sono in Impostazioni → Generali.
+welcome-station-grid-how = Non conosci il tuo locatore?
+    .hint = Quattro caratteri (IN80) bastano per cominciare; sei (IN80dk) ti collocano entro pochi chilometri. Qualsiasi mappa online del «locatore Maidenhead» lo ricava dal tuo indirizzo — oppure lascia il campo vuoto per ora e torna più tardi.
+welcome-radio-intro = Cosa userai? Scegli il più vicino — la pagina elencherà allora cosa di solito va storto con quel tipo di radio e aprirà il punto in cui si configura.
+welcome-radio-pick = Scegline una per vedere le sue note di configurazione.
+welcome-radio-pitfalls = Problemi comuni con questo tipo di radio
+welcome-radio-manual = Il capitolo 15 del manuale contiene note per ogni modello di radio, e il capitolo 14 è la risoluzione dei problemi.
+welcome-kind-usb = Un SDR via USB
+    .hint = RTL-SDR, Airspy, HackRF, SDRplay RSP, RX-888, LimeSDR, Fobos, o qualsiasi dispositivo gestito da SoapySDR.
+welcome-kind-cat = Un ricetrasmettitore con cavo CAT
+    .hint = Icom, Yaesu, Kenwood, Elecraft, Xiegu, QRP Labs… controllato tramite porta seriale/USB, con l'audio su una scheda audio USB.
+welcome-kind-net = Una radio in rete
+    .hint = Hermes Lite 2 / ANAN (OpenHPSDR), FlexRadio, Icom via LAN, ADALM-Pluto, SunSDR o Thetis via TCI, rtl_tcp.
+welcome-kind-remote = Un'altra SDR Oxide, in funzione da server
+    .hint = La radio è collegata a un altro computer che esegue sdroxide --server; questo è la schermata di controllo.
+welcome-kind-none = Ancora nessuna radio
+    .hint = Ascolta subito tramite un ricevitore pubblico su Internet (KiwiSDR, Web-888, SpyServer).
+welcome-open-radio = IMPOSTAZIONI RADIO
+    .hint = Scegli l'interfaccia, compila la sua sezione, poi APPLICA. Le righe qui sotto diventano verdi quando la radio risponde.
+welcome-open-remote = IMPOSTAZIONI REMOTE
+    .hint = Indirizzo, porta e accesso del server.
+welcome-open-public = SDR PUBBLICI
+    .hint = Una mappa e un elenco di ricevitori su Internet; scegline uno e si apre come una radio.
+welcome-tip-usb-driver = Il driver USB o i permessi
+    .hint = Su Windows la maggior parte degli SDR USB (RTL-SDR, Airspy, HackRF, HydraSDR) richiede il driver WinUSB associato con Zadig. Su Linux installa la regola udev inclusa (il .deb lo fa) e ricollega. macOS non richiede nulla.
+welcome-tip-usb-busy = Un altro programma ha il dispositivo
+    .hint = Un solo programma alla volta può aprire un SDR. Chiudi SDR#, SDR++, GQRX, un rtl_tcp in esecuzione — o una seconda sdroxide — prima di APPLICA.
+welcome-tip-usb-port = Campioni persi
+    .hint = Le frequenze di campionamento elevate richiedono una porta USB 3 (l'RX-888 la richiede sempre), un cavo corto e nessun hub non alimentato. Se il registro segnala campioni persi, abbassa prima la frequenza di campionamento.
+welcome-tip-usb-gain = Troppo guadagno
+    .hint = Il guadagno RF al massimo sovraccarica il convertitore e riempie la banda di falsi segnali. Parti dal centro e riduci finché la riga «Livello di ingresso» qui sotto resta verde.
+welcome-tip-usb-sdrplay = SDRplay richiede un proprio servizio
+    .hint = Un RSP si raggiunge solo tramite il servizio SDRplay API v3, che deve essere installato e in esecuzione. sdroxide --probe indica quale componente manca.
+welcome-tip-cat-port = Porta seriale o velocità sbagliate
+    .hint = Molte radio offrono due porte su un unico cavo USB — scegli quella CAT (Enhanced/Standard) — e la velocità in baud deve corrispondere al menu della radio.
+welcome-tip-cat-family = Famiglia CAT sbagliata
+    .hint = I comandi Kenwood e Yaesu si assomigliano ma non sono gli stessi. Un Kenwood impostato su Yaesu può andare in trasmissione e non fermarsi più; un Elecraft impostato su Kenwood passa a SSB semplice per FT8.
+welcome-tip-cat-audio = Scheda audio sbagliata
+    .hint = L'audio di ricezione e trasmissione passa dal codec USB proprio della radio («USB Audio CODEC»), non dagli altoparlanti e dal microfono del computer. Due codec identici? La risoluzione dei problemi del manuale li distingue.
+welcome-tip-cat-data = I modi digitali richiedono il modo DATA
+    .hint = Per FT8 e simili la radio deve prendere l'audio di trasmissione dalla USB: USB-D / DATA-U, o «DATA MOD = USB» nel menu. In USB normale trasmette il microfono.
+welcome-tip-cat-pipewire = Linux: il server audio tiene la scheda
+    .hint = PipeWire/PulseAudio può riservarsi la scheda audio della radio, così il programma mostra «in attesa dello spettro». La risoluzione dei problemi del manuale spiega come cederla.
+welcome-tip-net-subnet = Non sulla stessa rete
+    .hint = La scoperta è un broadcast e non attraversa un router o una VPN. Se la radio non viene trovata, inserisci a mano il suo indirizzo IP.
+welcome-tip-net-firewall = Il controllo funziona, ma nessuno spettro
+    .hint = Spettro e audio viaggiano in UDP. Un firewall che lascia passare la connessione ma blocca l'UDP dà una radio che risponde e non mostra nulla — consenti sdroxide nel firewall.
+welcome-tip-net-icom = Icom via LAN richiede prima la configurazione della radio
+    .hint = Sulla radio: Network Control ATTIVO, e un nome utente di rete e una password — la stessa coppia va in sdroxide. Leggi l'indirizzo IP dalla schermata Network della radio; non c'è scoperta.
+welcome-tip-net-one = Un solo programma di controllo alla volta
+    .hint = Un Flex già rivendicato da SmartSDR, o una radio TCI pilotata da un altro client, può rifiutarne un secondo. Chiudi l'altro programma o attiva multiFLEX.
+welcome-tip-remote-server = Il server è configurato sul computer della radio
+    .hint = Lì esegui sdroxide --server con nome utente e password configurati; senza di essi chiunque raggiunga la porta può comandare la stazione.
+welcome-tip-remote-port = La porta deve essere raggiungibile
+    .hint = Il predefinito è 4950. Su Internet serve un inoltro di porta sul router, o meglio una VPN — e wss:// con certificato se è esposta.
+welcome-tip-remote-browser = Funziona anche un browser
+    .hint = Il server serve l'interfaccia completa anche a un browser web e ai telefoni; l'audio lì richiede https o localhost.
+welcome-tip-none-public = Ricevitori pubblici
+    .hint = Migliaia di ricevitori KiwiSDR, Web-888 e SpyServer sono aperti agli ascoltatori. Solo ricezione — ma tutti i decodificatori, il logbook e le mappe funzionano, quindi è un buon modo per imparare il programma.
+welcome-tip-none-later = Quando arriverà la radio
+    .hint = Torna a questa pagina da Impostazioni → Generali → GUIDA DI BENVENUTO.
+welcome-tx-intro = La maggior parte dei «non funziona» in aria è una di queste. Nessuna compare come errore, per questo vale la pena leggerle una volta.
+welcome-tip-tx-clock = L'orologio del computer
+    .hint = FT8, FT4, JS8 e WSPR funzionano in slot temporali fissi. Entro mezzo secondo va bene; oltre 1,5 s gli altri smettono di decodificarti e tu decodifichi poco — la banda sembra morta. Fai sincronizzare l'orologio del sistema con un server dell'ora (NTP).
+welcome-tip-tx-level = Livello audio e ALC
+    .hint = Per i modi digitali tieni l'ALC della radio a zero o vicino: troppo audio sporca le stazioni vicine mentre il misuratore di potenza sembra a posto. Abbassa il livello finché l'ALC si muove appena.
+welcome-tip-tx-drive = Inizia con poca potenza di pilotaggio
+    .hint = Il pilotaggio è una percentuale del massimo della radio. Inizia basso, su un carico fittizio o un'antenna adattata, e alzalo osservando potenza e SWR.
+welcome-tip-tx-lockout = Il blocco delle bande
+    .hint = Il trasmettitore va solo nelle bande radioamatoriali della tua regione IARU. Imposta la regione in Impostazioni → Generali, altrimenti una frequenza perfettamente legale può essere rifiutata.
+welcome-tip-tx-trswitch = Un SDR accanto a un ricetrasmettitore
+    .hint = Un ricevitore SDR che condivide l'antenna con un trasmettitore sarà distrutto dalla prima trasmissione, a meno che qualcosa non lo scolleghi. Installa il commutatore T/R prima di trasmettere qualsiasi cosa.
+welcome-tip-tx-cable = Cavi audio virtuali
+    .hint = Con un cavo virtuale o Flex DAX, imposta 48000 Hz su entrambe le estremità. Una frequenza diversa perde campioni, e i modi a slot allora non decodificano nulla mentre il waterfall sembra perfetto.
+welcome-open-region = REGIONE IARU
+    .hint = Impostazioni → Generali: la regione determina quali frequenze può usare il trasmettitore.
+welcome-open-trswitch = COMMUTATORE T/R
+    .hint = Il relè che protegge un SDR solo ricevente mentre la stazione trasmette.
+welcome-online-intro = Tutto facoltativo, e tutto spento finché non lo attivi. Ciascuno rende il programma più utile:
+welcome-online-lookup = RICERCA NOMINATIVO
+    .hint = QRZ.com o HamQTH completano nomi, località e locatori mentre lavori le stazioni.
+welcome-online-spots = FLUSSI DI SPOT
+    .hint = Cluster DX, POTA, SOTA, PSK Reporter — gli spot compaiono sul panoramica; clicca su uno per sintonizzarti e precompilare il logbook.
+welcome-online-uploads = INVII AL LOGBOOK
+    .hint = LoTW, eQSL, Club Log, QRZ e HamQTH, con un clic dal logbook, per conferme e premi.
+welcome-online-alerts = AVVISI
+    .hint = Un suono o una notifica quando si sente un nominativo, un'entità DXCC o un quadrato cercati.
+welcome-online-privacy = Non viene inviato nulla finché un servizio non è configurato qui; i download delle condizioni di propagazione e degli orari di trasmissione hanno interruttori propri nelle Impostazioni.
+welcome-tour-intro = I modi, il logbook e gli spot sono nella schermata principale. Questi sono facili da non notare. Ogni APRI porta direttamente lì, e la guida resta aperta accanto.
+welcome-tour-open = APRI
+welcome-tour-bands = Condizioni di propagazione
+    .hint = Dati solari e quali bande sono aperte adesso.
+welcome-tour-winlink = Posta Winlink
+    .hint = Posta radio via Internet, pacchetto o HF — integrata, senza Pat né modem esterno.
+welcome-tour-public = SDR pubblici
+    .hint = Ascolta tramite ricevitori in qualsiasi parte del mondo.
+welcome-tour-servers = WSJT-X e altri programmi
+    .hint = I server TCI e rigctld integrati permettono a WSJT-X, JTDX, programmi di logbook e altri di usare questa radio.
+welcome-tour-controls = Tasti e controller
+    .hint = Ogni scorciatoia è riassegnabile; funzionano anche i controller MIDI e HID e le manopole di sintonia.
+welcome-tour-profiles = Profili
+    .hint = Salva com'è configurata la stazione — contest, portatile, satellite — e ripristinala con un clic.
+welcome-tour-palette = Palette dei comandi
+    .hint = Ctrl+K (⌘K): scrivi un modo, una banda, una finestra, un'impostazione o una frequenza e premi Invio.
+welcome-tour-help = Aiuto
+    .hint = Le scorciatoie da tastiera e i comandi a schermo.
+welcome-check-all-good = Non serve alcuna attenzione. Buon lavoro in aria!
+welcome-check-left = Ancora da guardare — ciascuno ha un pulsante che porta dove si sistema:
+welcome-check-hint = La pagina completa, con ogni riga. Anche in Impostazioni → Generali.
+welcome-next-steps = Cosa fare adesso
+welcome-next-listen = Prima ascolta
+    .hint = Sintonizzati in giro, prova i pulsanti delle bande, trascina i bordi della banda passante sul waterfall. Nulla trasmette finché non premi PTT, TUNE o il pulsante di chiamata del modo.
+welcome-next-ft8 = Un primo contatto in FT8
+    .hint = Scegli FT8, ascolta un minuto (così si misura anche il tuo orologio), poi premi RISPONDI a una stazione che chiama CQ. Lo scambio avviene da solo e il contatto viene registrato al termine.
+welcome-next-palette = Ti sei perso? Premi Ctrl+K
+    .hint = La palette dei comandi trova per nome ogni modo, banda, finestra o impostazione.
+welcome-next-manual = Il manuale utente
+    .hint = docs/USER_MANUAL.md, con un capitolo per ogni modo e note per ogni radio. Anche passando sopra un comando ne trovi la spiegazione.
 logbook-logbook = LOGBOOK
 logbook-new-entry = + NUOVA VOCE
 logbook-adif = ADIF
@@ -3766,8 +3972,11 @@ logbook-no-qsos-yet-run-ft8 = nessun QSO ancora — avvia FT8/FT4 oppure aggiung
 scanner-scanner = Scanner
 scanner-work-through-stored-memory-channels = Scorri i canali di memoria memorizzati
 scanner-work-through-slice-band-channel = Scorri una porzione di banda su una griglia di canali
+scanner-sweep-range-into-panorama = Percorri un intervallo senza fermarti per formare un panorama
+scanner-panorama-hint = Percorre senza fermarsi; ogni passata completa è una riga della striscia a banda intera (WIDE).
 scanner-stop = STOP
 scanner-start = AVVIO
+scanner-band = Banda
 scanner-from = Da
 scanner-step = Passo
 scanner-mode = Modo
@@ -3790,9 +3999,77 @@ scanner-unfiled = Senza cartella
 scanner-nothing-filed-under-folders-you = Nulla è archiviato nelle cartelle che hai scelto.
 scanner-stops = Si ferma a
 scanner-use-receiver-s-own-squelch = Usa lo squelch proprio del ricevitore, così la scansione si ferma esattamente dove si aprirebbe l'audio
+scanner-stop-snr = Si ferma dove un canale supera di tanto il rumore di fondo intorno; segue guadagno e rumore di banda.
 scanner-squelch-off-scan-will-stop = lo squelch è disattivato — la scansione si fermerà sulla prima cosa che esamina
 scanner-channel-power-signal-has-reach = Potenza del canale che un segnale deve raggiungere per fermare la scansione
 scanner-listens = Ascolta per
+scanner-settles = Attesa per tratto
+scanner-settles-hint = Attesa dopo la risintonia, prima di leggere lo spettro. Più lunga: immagine più stabile, passata più lenta.
+scanner-pano-width = Larghezza tratto
+scanner-pano-width-hint = Quota della larghezza del ricevitore usata per tratto. Meno: lontano dal calo ai bordi; più: passata più rapida. Sovrapposizione del 10 %.
+scanner-pano-pause = Pausa dopo ogni riga
+scanner-pano-pause-hint = Attesa dopo ogni scansione completa prima della successiva. 0: senza pausa.
+scanner-pano-now = Ora
+scanner-pano-now-at = a { $mhz } MHz ({ $pct } %) · scansione { $n }
+scanner-pano-strip = Striscia
+scanner-pano-strip-is = una riga ogni { $row } s = { $strip } per striscia
+scanner-pano-strip-hint = Misurato: ultima scansione più pausa, per { $rows } righe
+scanner-pano-strip-first = dopo la prima scansione
+rec-db-error = Database di registrazione non disponibile: { $err }
+rec-retry = Riprova
+rec-live = LIVE
+rec-live-hint = Torna alla striscia dal vivo
+rec-stop = ■ STOP
+rec-record = ● REC
+rec-record-hint = Registra striscia a banda intera (WIDE), partendo dalle scansioni già presenti:
+    con PANO una riga per scansione, altrimenti una per intervallo (livello più forte)
+rec-desktop-only = Solo nell'app desktop: lì si trova il database di registrazione.
+rec-interval = Ogni
+rec-interval-hint = Tempo tra le righe salvate, da 1 s.
+    120 righe riempiono una striscia.
+rec-interval-locked = Fisso durante la registrazione
+rec-strip-span = = { $min } min per striscia
+rec-status-recording = Sessione { $id } · { $rows } righe · striscia { $strip } · { $time }
+rec-status-ready = Pronto: registra la striscia a banda intera di { $radio }
+rec-status-first-sweep = Pronto: { $radio } · prima scansione in corso …
+rec-status-no-strip = Nessuna striscia a banda intera: avviare SCAN → PANO o un ricevitore con WIDE
+rec-db-summary = Database { $size } · { $n } sessioni
+rec-init = DB INIT
+rec-init-hint = Elimina tutte le sessioni
+rec-init-locked = Prima fermare la registrazione
+rec-init-sure = ELIMINARE TUTTO?
+rec-init-armed-hint = Premere di nuovo: tutte le sessioni vengono eliminate definitivamente
+rec-init-warning = ⚠ Elimina tutte le { $n } sessioni ({ $size }). Non si può annullare.
+rec-cancel = Annulla
+rec-empty = Nessuna sessione registrata.
+rec-col-when = Inizio
+rec-col-radio = Radio
+rec-col-bands = Bande
+rec-col-mhz = MHz
+rec-col-length = Durata
+rec-col-size = Dimensione
+rec-col-strips = Strisce
+rec-open-strips = Mostra le strisce di questa sessione
+rec-every = Una riga ogni { $s } s
+rec-delete = DEL
+rec-delete-hint = Elimina sessione
+rec-delete-sure = SICURO?
+rec-delete-armed-hint = Premere di nuovo: la sessione viene eliminata definitivamente
+rec-rows = { $n } righe
+rec-load = CARICA
+rec-load-hint = Mostra striscia nella striscia a banda intera
+rec-load-sure = STOP + CARICA?
+rec-load-armed-hint = Premere di nuovo: la registrazione si ferma, la striscia si carica
+rec-load-warning = ⚠ Caricare ferma la registrazione in corso (sessione { $id }).
+rec-viewing = Sessione { $id }, striscia { $strip }: { $from }–{ $to }
+rec-store = SALVA ATTUALE
+rec-store-hint = Salva la striscia così com'è come sessione:
+    una riga per scansione, alla sua ora
+rec-store-recording = La registrazione include già la striscia
+rec-store-loaded = La striscia mostra una registrazione caricata
+rec-store-empty = La striscia è vuota
+rec-status-ready-strip = Pronto: { $radio } · { $n } scansioni sulla striscia dalle { $since }
+rec-every-sweep = Una riga per scansione, in media ogni { $s } s
 scanner-how-long-stay-candidate-before = Quanto restare su un candidato prima di giudicarlo. Sotto circa un decimo di secondo lo strumento di livello non si è assestato e i segnali deboli vengono persi
 scanner-resumes = Riprende
 scanner-carry-once-signal-drops = Prosegui appena il segnale cade
@@ -3801,8 +4078,6 @@ scanner-stay-until-you-press-next = Resta finché non premi SUCCESSIVO
 scanner-how-long-stay = Quanto restare
 scanner-how-long-wait-after-signal = Quanto attendere dopo che il segnale cade
 scanner-move-don-t-stop-channel = Passa oltre, e non fermarti più su questo canale
-scanner-next = SUCCESSIVO
-scanner-move-now = Passa oltre ora
 
 ## adsb (src/app/panels/adsb.rs)
 
@@ -4074,21 +4349,26 @@ fsq-add = Aggiungi
 
 ## publicsdr (src/app/publicsdr.rs)
 
-publicsdr-tab = + SCHEDA
-publicsdr-open-receiver-new-radio-own = Apri questo ricevitore come nuova radio, nella sua scheda
-publicsdr-point-radio-receiver-replacing-whatever = Punta *questa* radio al ricevitore, sostituendo qualunque interfaccia usi ora — chiesto di nuovo prima, perché è la configurazione di un'intera radio
 publicsdr-not-stated = non indicato
-publicsdr-replace = SOSTITUISCI
-publicsdr-point-radio-you-are-receiver = Punta la radio su cui sei a questo ricevitore
-publicsdr-tab-instead = + SCHEDA INVECE
-publicsdr-open-receiver-another-radio-leave = Apri il ricevitore come un'altra radio e lascia questa in pace
-publicsdr-cancel = ANNULLA
 publicsdr-public-sdrs = SDR PUBBLICI
 publicsdr-available = DISPONIBILI
 publicsdr-hide-receivers-are-full-ones = Nascondi i ricevitori che sono pieni, e quelli il cui operatore non ha aperto canali ad app diverse dal browser
 publicsdr-band = IN BANDA
 publicsdr-only-receivers-cover-current-dial = Solo i ricevitori che coprono la frequenza di sintonia attuale
 publicsdr-low-bw = BASSA LARGH.
+publicsdr-map-cities = CITTÀ
+publicsdr-map-cities-tip = Città su questa mappa, sì o no.
+publicsdr-view-list = ELENCO
+publicsdr-view-map = MAPPA
+publicsdr-view-map-tip = Gli stessi ricevitori su una mappa del mondo. Clic su un punto per scegliere tutti i ricevitori sotto di esso.
+publicsdr-map-pick = Clic su un punto per scegliere i ricevitori sotto di esso.
+publicsdr-map-ghost = { $name }: ora non è nell'elenco — visto qui l'ultima volta il { $seen }
+publicsdr-map-names = NOMI
+publicsdr-map-names-tip = Mostra i nomi dei ricevitori sulla mappa. Disattivato: solo quelli scelti hanno il nome.
+publicsdr-check-online = ONLINE
+publicsdr-check-silent = MUTO
+publicsdr-check-waiting = VERIFICO…
+publicsdr-check-no-answer = Nessuna risposta entro 20 secondi.
 publicsdr-take-spyserver-low-bandwidth-shape = Usa uno SpyServer nella sua forma a bassa larghezza di banda: una finestra I/Q stretta che segue la sintonia più la vista di banda propria del server, invece di megabit di I/Q a banda larga. Nessun effetto su un KiwiSDR, che ha una sola forma.
 publicsdr-refresh = ⟳ AGGIORNA
 publicsdr-fetch-both-directories-again = Scarica di nuovo entrambe le directory
@@ -4098,9 +4378,6 @@ publicsdr-fetching-receiver-lists = Recupero degli elenchi dei ricevitori…
 publicsdr-machine-radio-attached-does-not = La macchina a cui è collegata questa radio non risponde alle domande sui dispositivi, quindi non può nemmeno scaricare gli elenchi.
 publicsdr-no-match = nessuna corrispondenza
 publicsdr-nothing-matches-try-turning-filter = nulla corrisponde — prova a riattivare un filtro
-publicsdr-radio = questa radio
-publicsdr-radio-s-configuration-has-not = La configurazione di questa radio non è ancora arrivata dalla macchina su cui si trova, quindi non c'è nulla a cui puntare il ricevitore — prendilo con + SCHEDA.
-publicsdr-position-not-published-so-nothing = {" "}La sua posizione non è pubblicata, quindi nulla di ciò che sente verrà riportato.
 
 ## hd (src/app/hd.rs)
 
@@ -4183,7 +4460,7 @@ ism-where-decoder-actually-listening-follows = Dove il decodificatore sta davver
 ism-transmissions-gate-opened-how-many = Le trasmissioni su cui il cancello si è aperto, e quante hanno prodotto un frame valido. Molti burst e nessuna decodifica significa che la banda è occupata da dispositivi che sdroxide non sa ancora leggere. Nessuno affatto significa che nulla raggiunge la soglia — abbassala, oppure verifica che la sintonia sia sulla banda.
 ism-nothing-heard-yet = niente di sentito ancora
 ism-click-tune-receiver =
-
+    {""}
 
     Clicca per sintonizzare il ricevitore su di esso
 
@@ -4287,20 +4564,20 @@ frame-restart-without-oob-tx-put = Riavvia senza --oob-tx per ripristinare il bl
 
 smeter-alc-how-hard-transmitter-being = ALC — quanto è pilotato il trasmettitore, in percentuale della massima potenza che può emettere. 100 % è il fondo scala, non la piena potenza in watt: quanto valga in antenna dipende dalla radio e dal Pilotaggio.
 smeter-radio-reports-no-forward-power =
-
+    {""}
 
     Questa radio non riporta la potenza diretta, quindi la cifra accanto all'ALC è di nuovo la lettura dell'ALC anziché watt.
 smeter-no-swr-radio-has-no =
-
+    {""}
 
     Nessun ROS: questa radio non ha un ponte con cui misurarlo, e sdroxide non ne inventerà uno — può mostrare soltanto ciò che la radio stessa riporta. Un apparato con misuratore ROS (via CAT, TCI o collegamento LAN) e una scheda HPSDR lo compilano entrambi; un normale trasmettitore SDR no.
 smeter-no-signal-report-yet-receiver = Nessun rapporto di segnale ancora — il ricevitore non ha fornito una lettura dello strumento.
 smeter-s9-73-dbm-each-s =
-
+    {""}
 
     S9 è −73 dBm e ogni unità S sotto di esso vale 6 dB. La cifra in dBm è onesta quanto la calibrazione del front-end — un ricevitore non calibrato riporta dBFS con un'etichetta dBm.
 smeter-ovld-converter-into-rails-so =
-
+    {""}
 
     OVLD: il convertitore è arrivato ai suoi limiti, quindi il livello mostrato sottostima il segnale. Riduci il guadagno del front-end.
 smeter-table-held = , tabella bloccata
@@ -4309,14 +4586,17 @@ smeter-ps = PS --
 ## multi (src/multi.rs)
 
 multi-tx = ● TX
-multi-link = COLLEGAMENTO
 multi-mute-radio-s-audio = Silenzia l'audio di questa radio
-multi-close-radio-s-split-view = Chiudi la vista divisa di questa radio
-multi-open-radio-split-view-own = Apri questa radio in una vista divisa propria
-multi-already-open-another-split-view = Già aperta in un'altra vista divisa
 multi-show-radio-here = Mostra questa radio qui
+multi-show-on-map = Mostra sulla mappa
 multi-add-radio-computer-settings-radio = Aggiungi una radio su questo computer (per aggiungerne una a una stazione, usa Impostazioni → Radio)
 multi-add-radio = Aggiungi una radio
+multi-take-radio-off-row = Togli questa radio da questa riga. Continua a funzionare; gli anelli la spengono.
+multi-open-pane = Apri un altro riquadro con una radio che non è sullo schermo
+multi-pick-radio = Radio ▼
+multi-pick-radio-tip = Metti una radio in questa riga. Gli anelli indicano le radio con il collegamento aperto.
+multi-resting-connection-tip = Connessione a riposo: sceglierla chiama { $url }
+multi-new-radio = Nuova radio…
 multi-asked-station-another-radio = Chiesta alla stazione un'altra radio…
 multi-client-cannot-open-connection = Questo client non può aprire una connessione.
 
@@ -4390,6 +4670,10 @@ login-password = Password
 login-remember-device = Ricorda su questo dispositivo
 login-signs-without-asking-next-time = Accede senza chiedere la volta successiva, e fa entrare la scheda della vista 3D senza chiedere affatto. La password viene conservata in chiaro, quindi lascia questo disattivato su una macchina che usano altre persone.
 login-keeps-password-device-clear = Conserva la password su questo dispositivo, in chiaro.
+login-remember-station = Ricorda questa stazione
+login-remember-me = RICORDAMI
+login-station-keeps-sign-in = È la stazione a conservare il tuo accesso, non questa pagina: niente da compilare sulle altre radio e niente da dimenticare quando esci.
+login-not-this-time = Non questa volta: il browser lo dimentica alla chiusura, quindi ti verrà richiesto nella prossima sessione e sul dispositivo non resta nulla di questo accesso.
 login-checking = {" "}VERIFICA…{" "}
 login-sign = {" "}ACCEDI{" "}
 login-wrong-password-shuts-server-s = Una password sbagliata chiude la porta del server per alcuni secondi, quindi può volerci un momento.
@@ -4931,14 +5215,7 @@ publicsdr-antenna =
 publicsdr-receivers-fetched-ago = { $entries } ricevitori · { $per_net } · scaricati { $age } fa
 publicsdr-showing-search-narrow = mostrati { $shown } di { $n } — cerca per restringere
 publicsdr-match = { $n } corrispondenza
-publicsdr-replace-taking-receiver-points-same =
-    Sostituire { $this } con { $entry }?
-
-    { $this2 } è su { $iface }. Prendere questo ricevitore fa puntare la stessa scheda a { $address }, la rinomina “{ $entry2 }”, e mantiene la sintonia sulla { $range_label } che il ricevitore pubblica — nulla qui trasmette.
-
-    Le impostazioni di { $iface2 } restano dove sono, come anche gli intervalli dichiarati per esse: riportare l'interfaccia indietro in Impostazioni → Radio riporta la radio com'era.
-publicsdr-receptions-will-reported = {" "}Le ricezioni verranno riportate da { $value }.
-publicsdr-pointing-radio = Puntamento di questa radio su { $entry }…{ $site }
+publicsdr-map-status = { $shown } sulla mappa · { $unplaced } senza posizione
 publicsdr-opening-another-radio = Apertura di { $entry } come un'altra radio…
 
 ## qo100: messages with values (src/app/qo100.rs)
@@ -5003,6 +5280,12 @@ sat-norad-2 = NORAD { $norad_id }
 
 scanner-holding-mhz = in attesa su { $here } MHz
 scanner-scanning-mhz = scansione · { $here } MHz
+scanner-pano-first = Panorama { $range } MHz · prima passata …
+scanner-pano-sweeps = Panorama { $range } MHz · passata { $n } · { $secs } s
+scanner-pano-clear = Scarta il panorama e ripassa da capo
+scanner-pano-plus-pause = + pausa { $secs } s
+scanner-forward = Avanti: prosegui verso l'alto
+scanner-backward = Indietro: inverti e prosegui verso il basso
 
 ## spectrum: messages with values (src/app/spectrum.rs)
 
@@ -5161,6 +5444,7 @@ elad-tx-input-mic = Microfono
 elad-tx-input-auto = Automatico
 elad-tx-input-leave = Lascia come impostato sulla radio
 tr-usdx-audio-one-cable = Un cavo (audio nel flusso CAT)
+tr-usdx-audio-one-cable-mute = Un cavo (audio nel flusso CAT), disattivazione dell'altoparlante
 tr-usdx-audio-sound-card = Scheda audio USB (jack 3,5 mm)
 spy-server-format-uint8 = 8 bit (minor larghezza di banda)
 spy-server-format-int16 = 16 bit
@@ -5264,7 +5548,6 @@ cat-family-rs-hfiq = RS-HFIQ
 cat-family-tr-usdx = (tr)uSDX
 cat-family-rigctld = Hamlib rigctld (rete)
 cat-family-flrig = flrig (rete)
-publicsdr-its-interface = la sua interfaccia
 
 ## Values from sdroxide-types drawn on chips, menus and lists (src/i18n/labels.rs).
 agc-mode-off = Off
@@ -5451,6 +5734,7 @@ rifp-encoding-group4 = G4
 rifp-encoding-group3 = G3
 scan-kind-memories = MEM
 scan-kind-range = INTERVALLO
+scan-kind-panorama = PANO
 scan-resume-carrier = PORTANTE
 scan-resume-timed = A TEMPO
 scan-resume-manual = MANUALE
@@ -5547,70 +5831,218 @@ settings-ui-workspace-save = SALVA ATTUALE
 settings-ui-workspace-save-hint = Salva la disposizione attuale con questo nome
 settings-ui-workspace-name-first = Scrivi prima un nome
 topbar-band-window2-hint = FINESTRA — apre il selettore in una finestra propria, larga quanto vuoi, su qualsiasi monitor
+tnc-link = COLLEGAMENTO
+tnc-connected = CONNESSO
+tnc-calling = CHIAMATA
+tnc-idle = IN ASCOLTO
+tnc-tx = TX
+tnc-busy = OCCUPATO
+tnc-busy-hint = C'è qualcun altro sul canale. Una chiamata adesso gli finirebbe sopra.
+tnc-setup = ⚙ CONFIGURA
+tnc-peer = Corrispondente
+tnc-width = Larghezza
+tnc-speed = Velocità
+tnc-snr = S/R
+tnc-bytes = Byte
+tnc-queued = In coda
+tnc-host = Host
+tnc-ports = Porte
+tnc-ports-off = spente
+tnc-nobody = nessuno
+tnc-holder-panel = questo pannello
+tnc-holder-winlink = la finestra MAIL
+tnc-holder-tcp = un programma su { $addr }
+tnc-tune = SINTONIA
+tnc-abort = INTERROMPI
+tnc-abort-hint = Chiudere subito il collegamento, chiunque lo stia gestendo. L'altro capo andrà in timeout invece di essere avvisato.
+tnc-terminal = TERMINALE
+tnc-callsign = nominativo
+tnc-connect = CONNETTI
+tnc-disconnect = DISCONNETTI
+tnc-disconnect-hint = Chiudere come si deve: prima esce ciò che è in coda, poi l'altro capo conferma.
+tnc-held-by = Il modem è in uso da { $holder }.
+tnc-no-callsign = Imposta prima un nominativo (⚙ CONFIGURA)
+tnc-clear = CANCELLA
+tnc-clear-hint = Svuotare la trascrizione. Il collegamento resta com'è.
+tnc-nothing-yet = Ancora niente. Scrivi un nominativo sopra e premi CONNETTI, oppure attiva l'ascolto in ⚙ CONFIGURA per ricevere chiamate.
+tnc-type-here = scrivi qui, Invio spedisce
+tnc-not-connected = non connesso
+tnc-send = INVIA
+setup-tnc-bandwidth = Larghezza di banda
+setup-tnc-listen = Rispondere alle chiamate
+setup-tnc-listen-check = Ascoltare dal pannello
+setup-tnc-listen-hint = Accettare le chiamate in arrivo nel terminale del pannello. Senza effetto finché le porte TCP dell'host sono attive, perché un programma collegato lì vuole le chiamate.
+setup-tnc-host = Host TCP
+playback-radio-n = { " " }· radio { $n }
+playback-no-stamp = nessuna data nel nome — viene riprodotto nel modo in cui ti trovi
+playback-title = RIPRODUZIONE — audio registrato
+playback-find-hint = modo, MHz, data, nome…
+playback-refresh-hint = Rileggi la cartella delle registrazioni
+playback-asking = Richiesta delle registrazioni alla stazione…
+playback-folder = Cartella: { $dir }
+playback-none = Ancora nessuna registrazione. Premi REC → MP3 mentre c'è qualcosa in aria; il file compare qui, con nome composto da ora, frequenza e modo.
+playback-on = ▶ ATTIVO
+playback-play = ▶ RIPRODUCI
+playback-iq-hint = Un'acquisizione I/Q, non audio. La riproduzione prende l'audio scritto dal registratore; un'acquisizione I/Q si riproduce con --file.
+playback-not-while-tx = Non durante la trasmissione
+playback-play-hint = Riproduci questa registrazione nei decodificatori dall'inizio
+playback-busy-playing = In riproduzione — fermala prima di eliminarla
+playback-busy-recording = Ancora in registrazione — ferma REC prima di eliminarla
+playback-delete-ask = ELIMINARE?
+playback-delete-hint-armed = Premi di nuovo per eliminare definitivamente questo file. Non si può annullare.
+playback-delete-hint = Elimina questa registrazione dalla cartella (chiede ancora una volta prima)
+playback-strip-label = ▶ RIPRODUZIONE
+playback-not-live = non in diretta — la radio è in pausa
+playback-carry-on = Continua a riprodurre
+playback-pause = ⏸ PAUSA
+playback-pause-hint = Pausa — i decodificatori sentono silenzio finché non riprendi
+playback-again = ↺ DA CAPO
+playback-again-hint = Torna all'inizio — un altro tentativo su un'immagine o una decodifica
+playback-loop = LOOP
+playback-loop-hint = Ricomincia dall'inizio quando il file finisce
+playback-stop = ■ STOP
+playback-stop-hint = Termina la riproduzione e rimette la radio com'era
+playback-files = FILE
+playback-end-of-file = fine del file
+playback-paused = in pausa
+playback-recorded-on-mode = Registrato su { $mhz } MHz in { $mode } — la sintonia e il modo sono stati impostati dal nome del file.
+playback-recorded-on = Registrato su { $mhz } MHz — la sintonia e il modo sono stati impostati dal nome del file.
+playback-no-dial-mode = Il nome non riporta né sintonia né modo, quindi viene riprodotto nel modo in cui ti trovi — scegli il decodificatore dal menu dei modi.
+playback-format-stereo = { $rate } Hz, stereo — viene riprodotto il canale sinistro (ricezione).
+playback-format-mono = { $rate } Hz, mono — viene riprodotto l'unico canale.
+playback-stopped = Interrotto: { $fault }
+playback-intro = Riproduci una registrazione nei decodificatori — SSTV, CW, RTTY, PSK, FT8 e ogni altro modo che decodifica dall'audio. La radio resta in pausa durante la riproduzione, la sintonia e il modo passano a quelli su cui è stata fatta la registrazione, e STOP rimette la radio com'era. Cambia modo durante la riproduzione per provare un altro decodificatore.
+topbar-stereo-yields-hint = Lo stereo WFM è disattivato mentre la riduzione del rumore o l'auto-notch sono attivi — impasterebbero i due canali. Disattivali per sentire lo stereo
+topbar-stereo-playback-hint = Stereo: la registrazione viene riprodotta in entrambe le orecchie, come registrata. Clicca per forzare il mono
+topbar-stereo-mono-recording-hint = Questa registrazione è mono — non c'è un secondo canale da riprodurre
+topbar-caption-play-back = Riproduci
+topbar-recordings-chip = ▶ REGISTRAZIONI…
+topbar-recordings-hint = Riproduce una registrazione nei decodificatori — un'immagine SSTV persa, un debole segnale RTTY o CW, uno slot FT8 — con il waterfall e il log di decodifica, come se fosse in aria. La radio si fa da parte mentre riproduce.
+playback-find = Cerca
+playback-refresh = AGGIORNA
+wxsat-title = SATELLITI METEO
+sat-wxsat-hint = SATELLITI METEO — l'immagine che un satellite NOAA (APT) o Meteor (LRPT) trasmette su 137 MHz, disegnata man mano che arriva, in una finestra staccabile
+sat-wxsat = SATELLITI METEO
+wxsat-decode = Decodifica
+wxsat-channel = Satellite
+wxsat-tune = Sintonizza qui
+wxsat-tune-hint = Attiva il decodificatore e porta la frequenza su questo canale, in modo che il segnale sia dentro la finestra di campionamento.
+wxsat-clear = Cancella
+wxsat-save = Salva PNG
+wxsat-flip = Capovolgi
+wxsat-flip-hint = Capovolge l'immagine: un satellite che vola verso sud viene disegnato a testa in giù.
+wxsat-state-off = Decodificatore spento
+wxsat-level = Livello { $db } dBFS
+wxsat-locked = Sincronismo di riga agganciato
+wxsat-searching = Ricerca del sincronismo di riga
+wxsat-lines = { $n } righe
+wxsat-outside-window = Il canale è fuori dalla finestra di campionamento, o troppo vicino al bordo per l'intero segnale. Usa Sintonizza qui, o una finestra più ampia.
+wxsat-waiting = Ancora nessuna immagine. Attiva il decodificatore quando un satellite è sopra l'orizzonte; un passaggio dura circa dieci minuti.
+wxsat-signal = Segnale
+wxsat-kind-apt = APT
+wxsat-kind-lrpt = LRPT
+wxsat-image-channel = Canale { $n }
+wxsat-rows = { $n } file
+wxsat-frame-locked = Sincronismo di trama agganciato
+wxsat-frames = { $n } trame buone
+wxsat-waiting-lrpt = Ancora nessuna immagine. Il LRPT di Meteor è digitale: l'immagine inizia pochi secondi dopo aver sentito il satellite, fila per fila, e ogni canale è un'immagine separata.
+wxsat-searching-frame = Ricerca del sincronismo di trama
+sondemap-no-sonde-yet = Nessuna radiosonda ricevuta finora
+sonde-decoding = DECODIFICA
+sonde-decoding-off = DECODIFICATORE SPENTO
+sonde-count = Sonde: { $n }
+sonde-frames = Frame: { $n }
+sonde-channel = Canale
+sonde-channel-hover = La frequenza della sonda da ascoltare (400–406 MHz). Anche la radio si sintonizza lì, così il canale è dentro la finestra.
+sonde-col-serial = Sonda
+sonde-col-alt = Quota
+sonde-col-climb = Salita
+sonde-col-speed = Velocità
+sonde-col-battery = Batteria
+sonde-col-heard = Ricevuta
+sonde-scan = Scansione
+sonde-scan-hover = Cerca sonde in tutta la finestra di campionamento e ne decodifica fino a quattro insieme, invece di ascoltare un solo canale. La finestra deve coprirle: il campo Canale centra la radio.
+sonde-online = Online (SondeHub)
+sonde-online-hover = Mostra anche le sonde ricevute da altre stazioni, dall'elenco pubblico di SondeHub. Solo lettura: vengono inviati il locatore arrotondato a 0,1° e un raggio di 400 km; non viene caricato nulla. Disattivato finché non lo attiva.
+sonde-online-count = { $n } online
+sonde-online-no-grid = Imposti il suo locatore nella configurazione dei modi digitali per vedere le sonde online.
+sonde-online-failed = SondeHub non ha risposto.
+sonde-export = Esporta il volo
+sonde-export-kml-hover = Salva il volo di questa sonda come traccia KML (Google Earth): ora, longitudine, latitudine, quota in metri
+sonde-export-csv-hover = Salva il volo di questa sonda come tabella CSV per un foglio di calcolo: ora, latitudine, longitudine, quota in metri
+sonde-export-none = Nessuna posizione ancora conservata per questa sonda.
+sonde-col-temp = Temp.
+sonde-col-humidity = Umidità
+sonde-col-pressure = Pressione
+sonde-online-why-signin = La stazione richiede prima l'accesso.
+sonde-online-why-busy = La stazione interroga già SondeHub il più spesso possibile. Riprovi tra un minuto.
+sonde-online-why-upstream = La stazione non è riuscita a raggiungere SondeHub.
+sonde-online-why-unreadable = La risposta non era un elenco di sonde.
+sonde-online-why-no-station = Nessuna stazione da interrogare, e questa pagina non può raggiungere SondeHub da sola.
+sonde-online-why-http = Risposta: HTTP { $n }.
+sonde-card-source = Origine
+sonde-card-source-radio = Questa radio
+sonde-card-source-hub = SondeHub (sentita da un'altra stazione)
+sonde-card-model = Modello
+sonde-card-maker = Costruttore
+sonde-card-variant = Variante
+sonde-card-position = Posizione
+sonde-card-from-you = Da lei
+sonde-card-heading = Rotta
+sonde-card-satellites = Satelliti
+sonde-card-snr = Rapporto segnale/rumore
+sonde-card-station = Sentita da
+sonde-card-station-position = Posizione della stazione
+sonde-card-antenna = Antenna
+sonde-card-software = Software
+sonde-card-frames = Frame ricevuti
+sonde-card-open = Apri su { $site }
+sonde-card-close = Chiudi
+sonde-card-source-both = Radio + SondeHub (la ricevono entrambe)
+sonde-card-stale = Stato
+sonde-card-stale-value = Non più nell'elenco: ultima posizione nota
+sonde-card-detach = Stacca
+sonde-card-attach = Riaggancia
+sonde-card-listen-hover = Fai clic per sintonizzare la radio su questo canale: la sintonia si sposta lì e il decodificatore ascolta solo quello.
+sonde-card-decoding = Decodificata da questa radio
+sonde-card-waiting = In ascolto su questo canale, ancora nulla di decodificato
+sonde-card-click-to-listen = Fai clic sulla frequenza per ascoltare
+sonde-type-all = Tutti i tipi
+sonde-type-hover = Cerca un tipo di sonda: sceglierne uno avvia la scansione, che sposta la finestra lungo la banda finché si sente quel tipo. Solo quel tipo è elencato e disegnato.
+sonde-export-saved = { $name } salvato.
 
-## VARA HF panel
+## Keyboard modes: MT63 (src/app/panels/text_modem.rs)
+textmodem-mt63-long-hint = MT63-{ $label }, larghezza { $bw } Hz — l'interleave lungo distribuisce una raffica su { $chars } caratteri
+textmodem-mt63-short-hint = MT63-{ $label }, larghezza { $bw } Hz, interleave corto — l'interleave corto distribuisce una raffica su { $chars } caratteri
+textmodem-mt63-not-offered = 1K e 500L non ancora offerti
+textmodem-mt63-not-offered-hint = MT63-1K e l'interleave lungo a 500 Hz si leggono con il decodificatore batch ma non ancora attraverso il ricevitore in tempo reale: l'aggancio cerca la fase dei simboli e la polarità ma non il centro banda, e una ricerca che lo faccia si è rivelata scambiare una variante con un'altra.
 
-vara-starting = Avvio del modem VARA…
-vara-link = COLLEGAMENTO
-vara-connected = CONNESSO
-vara-calling = CHIAMATA
-vara-idle = IN ASCOLTO
-vara-session-state = Stato della sessione del modem: { $state }
-vara-tx = TX
-vara-busy = OCCUPATO
-vara-busy-hint = C'è qualcun altro sul canale. Una chiamata adesso gli finirebbe sopra.
-vara-setup = ⚙ CONFIGURA
-vara-setup-hint = Nominativo della stazione, larghezza di banda, livelli registrati, porte TCP dell'host
-vara-peer = Corrispondente
-vara-width = Larghezza
-vara-speed = Velocità
-vara-snr = S/R
-vara-bytes = Byte
-vara-queued = In coda
-vara-attempt = Tentativo
-vara-host = Host
-vara-ports = Porte
-vara-ports-off = spente
-vara-nobody = nessuno
-vara-holder-panel = questo pannello
-vara-holder-winlink = la finestra MAIL
-vara-holder-tcp = un programma su { $addr }
-vara-tune = SINTONIA
-vara-tune-hint = Un tono continuo per l'accordatore d'antenna, fino a un minuto. Non durante un collegamento.
-vara-abort = INTERROMPI
-vara-abort-hint = Chiudere subito il collegamento, chiunque lo stia gestendo. L'altro capo andrà in timeout invece di essere avvisato.
-vara-terminal = TERMINALE
-vara-callsign = nominativo
-vara-connect = CONNETTI
-vara-connect-hint = Chiamare questa stazione in VARA HF
-vara-disconnect = DISCONNETTI
-vara-disconnect-hint = Chiudere come si deve: prima esce ciò che è in coda, poi l'altro capo conferma.
-vara-held-by = Il modem è in uso da { $holder }.
-vara-no-callsign = Imposta prima un nominativo (⚙ CONFIGURA)
-vara-clear = CANCELLA
-vara-clear-hint = Svuotare la trascrizione. Il collegamento resta com'è.
-vara-nothing-yet = Ancora niente. Scrivi un nominativo sopra e premi CONNETTI, oppure attiva l'ascolto in ⚙ CONFIGURA per ricevere chiamate.
-vara-type-here = scrivi qui, Invio spedisce
-vara-not-connected = non connesso
-vara-send = INVIA
-setup-vara-setup = Configurazione VARA HF
-setup-vara-call-hint = Il nominativo a cui risponde il modem, con SSID facoltativo. Vuoto usa il tuo nominativo qui sopra. Un programma che gestisce il modem (Pat, VarAC) imposta il proprio.
-setup-vara-bandwidth = Larghezza di banda
-setup-vara-registered = Livelli di velocità
-setup-vara-registered-check = Registrato
-setup-vara-registered-hint = Sbloccare i livelli oltre il 4, come fa una copia registrata di VARA. Per chi possiede una licenza VARA; una stazione non registrata si ferma al livello 4 per quanto buono sia il percorso.
-setup-vara-retries = Ripetizioni
-setup-vara-retries-hint = Tentativi di connessione prima di rinunciare a una chiamata.
-setup-vara-cwid = ID in CW
-setup-vara-cwid-check = Identificarsi in CW alla fine di un collegamento
-setup-vara-latency = Latenza TX
-setup-vara-latency-auto = Auto
-setup-vara-latency-hint = Quanto impiega la catena di trasmissione dal modem all'antenna. Auto sceglie circa 20 ms per un SDR IQ e 120 ms per un apparato con scheda audio. Aumentala se i collegamenti cadono subito dopo la risposta alla chiamata.
-setup-vara-listen = Rispondere alle chiamate
-setup-vara-listen-check = Ascoltare dal pannello
-setup-vara-listen-hint = Accettare le chiamate in arrivo nel terminale del pannello. Senza effetto finché le porte TCP dell'host sono attive, perché un programma collegato lì vuole le chiamate.
-setup-vara-host = Host TCP
-setup-vara-host-hint = Offrire il modem sulla porta comandi di VARA e sulla successiva (8300/8301 di default, solo localhost), così Pat, Winlink Express o VarAC possono usare questa radio come modem VARA.
-settings-radio-vara = Radio (VARA HF)
-settings-call-rms-gateway-vara = Chiamare un gateway RMS via radio in VARA HF. Metti prima la radio in VARA HF.
-settings-vara-dial-note = La frequenza di sintonia, banda laterale superiore, come la riportano gli elenchi dei gateway per VARA. Zero lascia la sintonia dov'è.
+## Keyboard modes: MFSK (src/app/panels/text_modem.rs)
+textmodem-mfsk-hint = { $label } — { $baud } baud, { $tones } toni, larghezza { $bw } Hz{ $caveat }
+textmodem-mfsk-reverse-hint = Inverte l'ordine dei toni. Una stazione ricevuta sulla banda laterale opposta a quella con cui è stata trasmessa arriva speculare rispetto al suo centro e viene letta come rumore finché questa opzione non è attiva.
+
+## Keyboard modes: DominoEX (src/app/panels/text_modem.rs)
+textmodem-domino-hint = { $name } — { $baud } baud, 18 toni, modulazione incrementale di frequenza senza correzione d'errore in avanti
+textmodem-ifk-reverse-hint = Inverte i passi dei toni. IFK+ porta i dati nel passo tra toni successivi, quindi una stazione ricevuta sulla banda laterale opposta ha ogni passo negativo e viene letta come rumore finché questa opzione non è attiva.
+
+## Keyboard modes: PSK families (src/app/panels/text_modem.rs)
+textmodem-psk-family = Famiglia
+textmodem-psk-family-plain-hint = La famiglia propria del PSK31: una portante differenziale, nessuna correzione d'errore in avanti
+textmodem-psk-family-bpsk63f-hint = Il codice robusto a 62,5 baud, senza interleaver: l'unico modo codificato che fldigi trasmette senza
+textmodem-psk-family-robust-hint = Una portante con il codice robusto e un interleaver 2x2xN
+textmodem-psk-family-multi-hint = Più portanti, varicode del PSK31 e **nessun** codice: più larghi e veloci, e richiedono un segnale pulito
+textmodem-psk-family-robust-multi-hint = Più portanti **e** il codice robusto: il più largo e il più robusto dei modi PSK
+textmodem-psk-baud-fast-hint = { $baud } baud — si legge dopo circa un secondo: a questa velocità il tempo di aggancio del ricevitore è un terzo di un messaggio
+textmodem-psk-baud-hint = { $baud } baud
+textmodem-psk-bpsk-hint = Un bit per simbolo, rivelazione differenziale
+textmodem-psk-coded = codificato
+textmodem-psk-no-code = senza codice
+textmodem-psk-coded-hint =
+    { $baud } baud, { $n } { $n ->
+            [one] portante
+           *[other] portanti
+        }, { $code }, larghezza { $bw } Hz
+
+topbar-sk-filter-after-nr-hint = SK dopo RNN/DFNR — e dopo l'AGC: ciò che il filtro toglie resta tolto (vedi il boost accanto); spento: prima dell'AGC, che ripristina il livello
+topbar-sk-filter-boost-hint = Boost dopo il filtro SK, 0–18 dB (5 dB), limitato dolcemente sotto il fondo scala: dopo l'NR nulla ripristina il livello tolto dal filtro
+topbar-sk-filter-boost-before-nr = Prima dell'NR l'AGC ripristina il livello; il boost agisce solo dopo l'NR

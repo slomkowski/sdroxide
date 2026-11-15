@@ -971,6 +971,100 @@ pub struct RadiosFile {
     /// has been added.
     #[serde(default)]
     pub order: Vec<u32>,
+    /// The multi-radio window's panes and the radios on each pane's row, as
+    /// the operator last left them, so a session opens the way the last one
+    /// closed. A display choice, like [`RadiosFile::order`], and kept out of
+    /// the roster for the same reason.
+    #[serde(default, skip_serializing_if = "PaneLayout::is_empty")]
+    pub layout: PaneLayout,
+}
+
+/// The multi-radio window's arrangement: which radio each pane shows, which
+/// radios are on each pane's row of tabs, and which one has the keyboard.
+///
+/// A radio on no row is one taken off with "−"; it keeps running and stays
+/// off the rows after a restart. `known` tells it apart from a radio added
+/// since — one this layout has never seen goes on the first row, the way
+/// every radio did before there was a layout to keep.
+// Why: HDZ 2026-11-13: "welche Radios wie an und aus sind, muss beim
+//      App-Start gemerkt werden, das ist ein Fix."
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PaneLayout {
+    /// Left to right, the radio each pane shows, by id.
+    pub panes: Vec<u32>,
+    /// One row per pane, the radios picked onto it, by id.
+    pub rows: Vec<Vec<u32>>,
+    /// The radio holding the keyboard.
+    pub focused: Option<u32>,
+    /// Every radio of this station the layout was saved with.
+    pub known: Vec<u32>,
+}
+
+impl PaneLayout {
+    pub fn is_empty(&self) -> bool {
+        self.panes.is_empty()
+    }
+
+    /// Whether radio `id` was on a pane's row — shown, or a tab beside the
+    /// one shown.
+    pub fn on_a_row(&self, id: u32) -> bool {
+        self.panes.contains(&id) || self.rows.iter().any(|r| r.contains(&id))
+    }
+
+    /// The radios this layout saw and had on no row: taken off with "−".
+    /// None while nothing is saved — then nothing has been taken off.
+    pub fn hidden(&self) -> Vec<u32> {
+        if self.is_empty() {
+            return Vec::new();
+        }
+        self.known.iter().copied().filter(|id| !self.on_a_row(*id)).collect()
+    }
+}
+
+/// Switch off, in the roster, every radio the last session left on no row,
+/// before the window opens them. Returns the ones switched off.
+///
+/// A radio nobody is looking at that comes up on the air is a radio the
+/// operator then has to hunt for — the noise, the carrier, the warm device
+/// all coming from somewhere off the screen. Off is one switch away once it
+/// is picked onto a row again. For the window only: a server has no rows.
+// Why: HDZ 2026-11-13: "ausgeblendete Radios default-mäßig aus laden als
+//      Sicherheitsmaßnahme, sonst sucht man sich tot, woher Rauchen oder
+//      Geräusch kommt".
+pub fn switch_off_hidden_radios() -> Result<Vec<u32>, ConfigError> {
+    let mut roster = load_radios();
+    let hidden = roster.layout.hidden();
+    let mut off = Vec::new();
+    for slot in roster.radios.iter_mut() {
+        if slot.enabled && hidden.contains(&slot.id) {
+            slot.enabled = false;
+            off.push(slot.id);
+        }
+    }
+    if !off.is_empty() {
+        save_radios(&roster)?;
+    }
+    Ok(off)
+}
+
+/// A connection to a radio at another station, kept so the next session can
+/// dial it again (`connections.json`). `id` is the tab's, kept so the panes
+/// find it where they left it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SavedConnection {
+    pub url: String,
+    #[serde(default)]
+    pub name: String,
+    pub id: u32,
+}
+
+pub fn load_connections() -> Vec<SavedConnection> {
+    load_json_list("connections.json")
+}
+
+pub fn save_connections(list: &[SavedConnection]) -> Result<(), ConfigError> {
+    save_json("connections.json", list)
 }
 
 impl Default for RadiosFile {
@@ -979,6 +1073,7 @@ impl Default for RadiosFile {
             radios: vec![RadioSlot { id: 0, name: String::new(), enabled: true }],
             next_id: 1,
             order: Vec::new(),
+            layout: PaneLayout::default(),
         }
     }
 }
@@ -1097,6 +1192,13 @@ pub fn reorder_radios(ids: &[u32]) -> Result<(), ConfigError> {
     save_radios(&roster)
 }
 
+/// Record the multi-radio window's panes and rows (see [`PaneLayout`]).
+pub fn save_pane_layout(layout: &PaneLayout) -> Result<(), ConfigError> {
+    let mut roster = load_radios();
+    roster.layout = layout.clone();
+    save_radios(&roster)
+}
+
 /// Record the operator's name for a radio. Empty puts it back on the default
 /// — named after its interface (see [`RadioSlot::name`]).
 pub fn rename_radio(id: u32, name: &str) -> Result<(), ConfigError> {
@@ -1197,6 +1299,15 @@ pub fn solar_cache_dir() -> Result<PathBuf, ConfigError> {
 /// directory (`<Music>/sdroxide`), or the config directory
 /// (`~/.config/sdroxide/recordings`) when the platform exposes no music folder.
 pub fn recordings_dir() -> Result<PathBuf, ConfigError> {
+    let dir = recordings_dir_path()?;
+    fs::create_dir_all(&dir)?;
+    Ok(dir)
+}
+
+/// Where [`recordings_dir`] is, without creating it — for listing the
+/// recordings, where a folder that does not exist yet simply means none have
+/// been made.
+pub fn recordings_dir_path() -> Result<PathBuf, ConfigError> {
     // An isolated configuration is isolated: `SDROXIDE_CONFIG_DIR` is how a
     // test, a second station or a throwaway session says "keep everything
     // here", and a recording written into the operator's real music folder
@@ -1204,18 +1315,16 @@ pub fn recordings_dir() -> Result<PathBuf, ConfigError> {
     // inside `config_dir` because the two answer different questions — that one
     // is where settings live, and it has an isolated form already.
     if std::env::var_os("SDROXIDE_CONFIG_DIR").is_some() {
-        let dir = config_dir()?.join("recordings");
-        fs::create_dir_all(&dir)?;
-        return Ok(dir);
+        return Ok(config_dir()?.join("recordings"));
     }
-    let dir = match directories::UserDirs::new()
-        .and_then(|u| u.audio_dir().map(std::path::Path::to_path_buf))
-    {
-        Some(music) => music.join("sdroxide"),
-        None => config_dir()?.join("recordings"),
-    };
-    fs::create_dir_all(&dir)?;
-    Ok(dir)
+    Ok(
+        match directories::UserDirs::new()
+            .and_then(|u| u.audio_dir().map(std::path::Path::to_path_buf))
+        {
+            Some(music) => music.join("sdroxide"),
+            None => config_dir()?.join("recordings"),
+        },
+    )
 }
 
 impl Settings {
@@ -1723,6 +1832,16 @@ pub fn save_bandstacks(stacks: &BandStacks) -> Result<(), ConfigError> {
     save_json("bandstacks.json", stacks)
 }
 
+/// The operator's recent working places — band, mode, filter and dial — as
+/// the ZULETZT rows of the band menu show them, newest first.
+pub fn load_workplaces() -> Vec<sdroxide_types::BandStackEntry> {
+    load_json_list("workplaces.json")
+}
+
+pub fn save_workplaces(places: &[sdroxide_types::BandStackEntry]) -> Result<(), ConfigError> {
+    save_json("workplaces.json", places)
+}
+
 pub fn load_memories() -> Vec<sdroxide_types::MemoryChannel> {
     load_json_list("memories.json")
 }
@@ -1858,6 +1977,29 @@ pub fn load_ais_config() -> sdroxide_types::AisSettings {
 
 pub fn save_ais_config(cfg: &sdroxide_types::AisSettings) -> Result<(), ConfigError> {
     save_json("ais.json", cfg)
+}
+
+/// Weather-satellite decoder preferences (`wxsat.json`): on or off, which
+/// signal (APT or LRPT) and which channel. Kept apart from the live
+/// `RadioState.wxsat` for the same reason as the AIS config: a front end that
+/// hands over demodulated audio forces the live one off.
+pub fn load_wxsat_config() -> sdroxide_types::WxsatSettings {
+    load_json::<sdroxide_types::WxsatSettings>("wxsat.json").sane()
+}
+
+pub fn save_wxsat_config(cfg: &sdroxide_types::WxsatSettings) -> Result<(), ConfigError> {
+    save_json("wxsat.json", cfg)
+}
+
+/// Radiosonde decoder preferences (`sonde.json`): on or off, the channel it
+/// centres on, and whether it scans the window instead. Kept apart from the
+/// live `RadioState.sonde` like the weather-satellite config.
+pub fn load_sonde_config() -> sdroxide_types::SondeSettings {
+    load_json::<sdroxide_types::SondeSettings>("sonde.json").sane()
+}
+
+pub fn save_sonde_config(cfg: &sdroxide_types::SondeSettings) -> Result<(), ConfigError> {
+    save_json("sonde.json", cfg)
 }
 
 pub fn load_vdl2_config() -> sdroxide_types::Vdl2Settings {
@@ -2166,6 +2308,16 @@ fn apply_broadcast_overrides(
             .then_with(|| a.name.cmp(&b.name))
     });
     schedule
+}
+
+/// The cached season's schedule with every row kept (see
+/// [`sdroxide_types::broadcast::parse_schedule_all`]); empty when none has
+/// been downloaded.
+pub fn load_broadcast_schedule_all() -> Vec<sdroxide_types::BroadcastStation> {
+    let season = sdroxide_types::broadcast::season_file(now_unix());
+    let Ok(path) = broadcast_cache_path(&season) else { return Vec::new() };
+    let Ok(bytes) = fs::read(&path) else { return Vec::new() };
+    sdroxide_types::broadcast::parse_schedule_all(&sdroxide_types::broadcast::decode_latin1(&bytes))
 }
 
 /// The cached schedule for the season we are in, if it has been downloaded.
@@ -3283,6 +3435,51 @@ mod tests {
         // And the file never grows an id the roster does not have.
         reorder_radios(&[fourth.id, third.id, 0, again.id]).unwrap();
         assert_eq!(load_radios().order, vec![fourth.id, 0, again.id]);
+
+        // The panes and rows survive a reload, and the other roster writers
+        // leave them standing; a roster without them writes none.
+        assert!(!fs::read_to_string(root.join("radios.json")).unwrap().contains("layout"));
+        let layout = PaneLayout {
+            panes: vec![0, fourth.id],
+            rows: vec![vec![0], vec![fourth.id]],
+            focused: Some(fourth.id),
+            known: vec![0, again.id, fourth.id],
+        };
+        save_pane_layout(&layout).unwrap();
+        rename_radio(0, "Shack").unwrap();
+        set_radio_enabled(again.id, false).unwrap();
+        assert_eq!(load_radios().layout, layout, "kept through a rename and a switch");
+        set_radio_enabled(again.id, true).unwrap();
+        rename_radio(0, "").unwrap();
+
+        // A radio left on no row comes up off; the ones on a row keep their
+        // switch, and a second start has nothing more to switch.
+        assert_eq!(layout.hidden(), vec![again.id]);
+        assert_eq!(switch_off_hidden_radios().unwrap(), vec![again.id]);
+        assert!(!load_radios().is_enabled(again.id));
+        assert!(load_radios().is_enabled(0) && load_radios().is_enabled(fourth.id));
+        assert!(switch_off_hidden_radios().unwrap().is_empty());
+        set_radio_enabled(again.id, true).unwrap();
+        save_pane_layout(&PaneLayout::default()).unwrap();
+        assert!(switch_off_hidden_radios().unwrap().is_empty(), "nothing saved, nothing hidden");
+
+        // Connections to other stations' radios survive a reload.
+        let conns = vec![
+            SavedConnection {
+                url: "ws://shack:4950/ws/0".into(),
+                name: "Shack".into(),
+                id: 1 << 31,
+            },
+            SavedConnection {
+                url: "ws://kiwi:4950/ws/1".into(),
+                name: String::new(),
+                id: (1 << 31) + 1,
+            },
+        ];
+        save_connections(&conns).unwrap();
+        assert_eq!(load_connections(), conns);
+        save_connections(&[]).unwrap();
+
         remove_radio(again.id).unwrap();
         remove_radio(fourth.id).unwrap();
 

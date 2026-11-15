@@ -15,6 +15,7 @@ mod aprs_map;
 /// The world the flat maps are drawn from — the globe's own land raster,
 /// sampled on the CPU, plus the border and river geometry and the city table.
 mod basemap;
+mod catalogs;
 pub mod chrome;
 mod colormap;
 mod digi_map;
@@ -34,10 +35,16 @@ mod input;
 pub mod layout;
 mod login;
 mod login_globe;
+mod mean_spectrum;
 /// Multi-radio shell: one window, one radio per tab. Native-only — the
 /// browser client drives a single (remote) radio.
 mod multi;
 mod prop_map;
+/// The PUBLIC SDRS window's map view: the receivers where they stand.
+mod publicsdr_map;
+/// The full-band strip recorded into SQLite, by session (Scanner → PANO).
+#[cfg(not(target_arch = "wasm32"))]
+mod recorder;
 #[cfg(feature = "remote")]
 mod remote;
 /// Pinned certificates for `wss://` stations nothing public vouches for.
@@ -49,6 +56,8 @@ mod rf_paint;
 /// Solar-system 3D view. A second OS window natively, a second browser tab on
 /// the web; the sole consumer of depth/MSAA/vertex buffers either way.
 mod solar3d;
+mod sonde_map;
+mod sonde_online;
 mod sstv;
 pub mod theme;
 mod time;
@@ -61,7 +70,7 @@ pub use app::SdroxideApp;
 pub use multi::{MultiApp, RadioFactory, RadioTab, RemoteFactory};
 #[cfg(feature = "remote")]
 pub use remote::{AudioBridge, RemoteController};
-/// The solar-system view as a standalone app, for the browser tab the ☀ 3D
+/// The solar-system view as a standalone app, for the browser tab the SOLAR
 /// chip opens. Natively the same view is a child viewport of the main window
 /// instead — see `solar3d::Solar3d`.
 #[cfg(feature = "remote")]
