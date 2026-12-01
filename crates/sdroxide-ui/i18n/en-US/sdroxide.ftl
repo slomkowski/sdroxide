@@ -95,6 +95,9 @@ settings-ui-tuning-snap = First press snaps to the step
 settings-ui-smoothing = Waterfall smoothing
 settings-ui-smoothing-interpolate = Interpolate
     .hint = Blend each screen pixel with the bins and rows around it, so a signal looks continuous where the display is wider than the transform. Turn it off for a rectangular waterfall — one block per bin, one per row — which is what reading a signal's shape off the picture needs: an interpolated signal cannot be told apart from a genuinely wider one. A bigger FFT (the FFT chip) is the other half of that.
+settings-ui-waterfall-time-labels = Waterfall times
+settings-ui-waterfall-time-labels-show = UTC labels down the left
+    .hint = Write the UTC time beside the waterfall's time gridlines. Off keeps the faint lines, which still mark the round times, and drops the labels.
 settings-ui-clock = Clock
 settings-ui-clock-show = UTC + local on the panadapter
     .hint = A wall clock at the top-right of the panadapter, in UTC and your own time.
@@ -121,6 +124,9 @@ settings-ui-cities = Cities on maps
 
         They are most of what says *where* a dot is on a map of the whole world, and they are also the busiest thing on it. Turn them off if the names are getting in the way of the stations you are reading. The 3D globe is unaffected — its cities are night-side lights rather than markers, and nothing there is written across a contact.
 settings-ui-cities-show = show cities and their names
+settings-ui-warnings = Warnings
+settings-ui-quiet-off-radios = suppress inactive radio warnings
+    .hint = A radio you have switched off shows no banner saying so; the rings on its tab already do. Every other warning still appears: a device that will not open, a missing sound card, a failed recording.
 settings-ui-update-check = Check for updates at startup
     .hint = Asks sdroxide.com once per start whether a newer release has been published, and says so in a dismissable banner above the waterfall. Nothing is sent beyond the request itself.
 settings-ui-band-conditions-download = Download the band-conditions forecast
@@ -594,12 +600,17 @@ settings-controls-panadapter-mouse = Panadapter mouse
 settings-controls-wheel = Wheel
 settings-controls-wheel-shift = Wheel + Shift
 settings-controls-tune-step = Tune step
+settings-controls-points-per-step = Smooth scrolling per step
+settings-controls-points-per-step-hover = How much smooth scrolling is one step, in points: a trackpad, a free-running thumb wheel, a wheel that reports a notch in pieces. Smaller is faster. A wheel that reports whole notches is one step a notch whatever this says.
 settings-controls-zoom-rate = Zoom rate
 settings-controls-click-tune-rounding = Click-tune rounding
+settings-controls-click-tune-rounding-cw = Click-tune rounding (CW)
 settings-controls-invert-wheel-direction = Invert wheel direction
 settings-controls-left-drag-tunes-well-pans = Left-drag tunes as well as pans
 settings-controls-off-makes-left-drag-pan = Off makes left-drag pan the view only, like right-drag.
 settings-controls-scroll-digit-frequency-readout-tune = Scroll a digit on the frequency readout to tune it
+settings-controls-side-wheel-fine = Side wheel tunes in tenths of the step
+settings-controls-side-wheel-fine-hover = Sideways scrolling over the panadapter — a thumb wheel, a tilt wheel, two fingers across a trackpad — tunes a tenth of the tune step at a time, whatever the wheel itself is set to.
 settings-controls-both-wheel-actions-are-tune = Both wheel actions are Tune — there is no way left to zoom.
 settings-controls-restore-mouse-defaults = Restore mouse defaults
 settings-controls-mouse-buttons = Mouse buttons
@@ -823,8 +834,9 @@ settings-profiles-apply = Apply
 ## Settings window, T/R switch (src/app/settings/relay.rs)
 
 settings-relay-transmit-receive-switch = Transmit/receive switch
-settings-relay-waiting-station-s-t-r = Waiting for the station's T/R switch configuration…
-settings-relay-closes-contact-while-station-transmits = Closes a contact while this station transmits — to disconnect and ground the SDR's antenna input, and to key an amplifier or an outboard T/R relay in sequence with it. Works with the cheap USB relay boards (LCUS, KMtronic, Numato), with a serial RTS/DTR line into any interface that wants a PTT closure, and with anything else through a command hook.
+settings-relay-waiting-station-s-t-r = Waiting for this radio's T/R switch configuration…
+settings-relay-closes-contact-while-station-transmits = Closes a contact while this radio transmits — to disconnect and ground the SDR's antenna input, and to key an amplifier or an outboard T/R relay in sequence with it. Works with the cheap USB relay boards (LCUS, KMtronic, Numato), with a serial RTS/DTR line into any interface that wants a PTT closure, and with anything else through a command hook.
+settings-relay-belongs-this-radio-only = This switch belongs to this radio only: its band decoder follows this radio's dials, and only this radio's transmissions throw it. Each radio has its own T/R resources, but each serial port, HID board, GPIO line or CM108 pin can be assigned to only one radio; another radio that asks for it is refused, in red.
 settings-relay-hardware = Hardware
 settings-relay-board = Board
 settings-relay-lcus-four-byte-a0-command = LCUS is the four-byte A0-command board sold under a dozen names; KMtronic and Numato can also be asked what they are set to
@@ -860,7 +872,7 @@ settings-relay-closed-long-before-rf-small = Closed this long before RF. A small
 settings-relay-how-long-after-rf-stops = How long after RF stops this contact goes back from its TX word to its RX word.
 settings-relay-opened-long-after-rf-stops = Opened this long after RF stops. Longer than the lead on purpose: letting the antenna back a moment late costs nothing, and letting it back early costs a front end. Zero is a real answer, and the right one for an amplifier's key line.
 settings-relay-test = {" "}TEST{" "}
-settings-relay-not-while-station-air = Not while the station is on the air
+settings-relay-not-while-station-air = Not while this radio is on the air
 settings-relay-close-contact-half-second-so = Close this contact for half a second, so you can hear the relay and check the wiring with the transmitter cold
 settings-relay-remove = Remove
 settings-relay-add-contact = + add a contact
@@ -873,8 +885,6 @@ settings-relay-line = Line
 settings-relay-transmitting = Transmitting is
 settings-relay-high-line = a high line
 settings-relay-most-opto-isolated-interfaces-pull = Most opto-isolated interfaces pull the line down when the rig keys, so this is usually off
-settings-relay-belongs-radio = Belongs to radio
-settings-relay-which-radio-tab-sensed-transceiver = Which radio tab the sensed transceiver is. On a station with one radio this is 1 and nothing depends on it.
 settings-relay-needs-serial-port-handshake-lines = Needs a serial port — the handshake lines are on it.
 settings-relay-wiring-only-fail-safe-survives = Wiring is the only fail-safe that survives this program.
 settings-relay-choose-tx-closes-so-de = Choose “TX closes” so that the *de-energised* contact is the state you want when the board is unplugged, the computer is off, or sdroxide is not running. Wired so that de-energised means grounded, a dead relay leaves the SDR deaf — annoying, and safe. Wired the other way, a dead relay plus one transmission is a dead front end. With a real amplifier behind it, take the first.
@@ -882,9 +892,9 @@ settings-relay-cannot-protect-first-instant-over = This cannot protect the first
 settings-relay-contacts-transmit = contacts in TRANSMIT
 settings-relay-not-open = Not open.
 settings-relay-status-unknown-press-apply = Status unknown — press APPLY.
-settings-relay-station-air-apply-will-take = The station is on the air — APPLY will take effect after this over.
+settings-relay-station-air-apply-will-take = This radio is on the air — APPLY will take effect after this over.
 settings-relay-band-decoder-outputs = Band decoder outputs
-settings-relay-one-control-word-per-band = One control word per band: bit 0 is contact 1, bit 1 contact 2 and so on, matching the numbering above. RX follows the receive dial's band; TX the band of whichever radio keyed, switched in on each contact's lead before RF and back after its hold — give them the same value for a filter that does not care which way the RF is going, and different ones for a receive-only preamp bypass or a transmit-only LPF bank. Bands left at 0 assert nothing. Applies on Apply / reconnect.
+settings-relay-one-control-word-per-band = One control word per band: bit 0 is contact 1, bit 1 contact 2 and so on, matching the numbering above. RX follows the receive dial's band; TX the band of this radio's transmit dial, switched in on each contact's lead before RF and back after its hold — give them the same value for a filter that does not care which way the RF is going, and different ones for a receive-only preamp bypass or a transmit-only LPF bank. Bands left at 0 assert nothing. Applies on Apply / reconnect.
 settings-relay-band = Band
 settings-relay-rx = RX
 settings-relay-tx = TX
@@ -1102,6 +1112,7 @@ settings-profiles-delete = Delete “{ $name }”
 
 settings-relay-not-usable = Not usable yet: { $why }
 settings-relay-receiving = receiving
+settings-relay-owned-by-this-radio = owned by this radio
 settings-relay-rx-tx-words = { $rx } / TX { $tx }
 
 ## Settings window, Servers: messages with values
@@ -1246,6 +1257,8 @@ settings-radio-stop-bits = Stop bits
 settings-radio-force-rts = Force RTS
 settings-radio-force-dtr = Force DTR
 settings-radio-ptt-method = PTT method
+settings-radio-external-ptt = External PTT
+settings-radio-external-ptt-hint = Allow tracking external PTT sources. When set to Disable, the Transmit Sense Input line, if configured, will be ignored.
 settings-radio-how-transmit-keyed = How transmit is keyed.
 settings-radio-how-transmit-keyed-network-link = How transmit is keyed. A network link has no control lines, so DTR and RTS key nothing here — use CAT, which asks the daemon to key the radio, or VOX.
 settings-radio-mode-control = Mode control
@@ -1423,6 +1436,8 @@ settings-radio-where-n2adr-hl2ioboard-takes-receive = Where an N2ADR HL2IOBoard 
 settings-radio-power-amplifier = Power amplifier
 settings-radio-use-hermes-lite-2-s = Use the Hermes-Lite 2's onboard PA
 settings-radio-default-what-you-want-unless = On by default, and what you want unless an external amplifier is driven from the board's low-power RF1 output. With it off the radio still keys — the T/R relay throws and any accessory board follows — but the antenna jack makes no power at all, and the relay is deliberately held in receive. Ignored on boards other than a Hermes-Lite.
+
+    This is the setting a band starts with. Once you have used the Onboard PA ON/OFF buttons in the top bar on a band, that band keeps its own choice.
 settings-radio-mirror-board-s-spectrum-about = Mirror the board's spectrum about the tuned frequency, on transmit as well as receive. On by default: a Hermes-Lite 2 needs it. Turn it off only if signals show up on the wrong side of the dial and nothing decodes — the giveaway is a waterfall full of convincing traces while SSB lands on the wrong sideband and FT8 returns no decodes at all.
 settings-radio-frequency-correction = Frequency correction
 settings-radio-crystal-tcxo-error-ppm-applied = Crystal/TCXO error in ppm, applied to RX and TX. Applies immediately.
@@ -1959,6 +1974,8 @@ settings-radio-lets-if-gain-reduction-go = Lets the IF gain reduction go below 2
 settings-radio-allow-if-gain-reduction-below = Allow IF gain reduction below 20 dB
 settings-radio-front-end-attenuation-steps-0 = Front-end attenuation in steps: 0 is maximum gain, each step up switches more attenuation in. Some bands have fewer steps — the driver clamps and keeps your choice for when you tune back, and the rail here ends at what the band the radio is on will take. A higher choice made on another band is kept and still shown beside it. Applies immediately.
 settings-radio-t-0-max-gain = 0 = max gain
+settings-radio-sdrplay-auto-lna = Automatic LNA
+settings-radio-sdrplay-auto-lna-hover = Let the receiver choose its own LNA state. It adds attenuation while the converter is overloaded or the IF AGC has run out of range, and takes it off again when it can. The LNA state above becomes the most gain it may use. Also a click on the LNA label on the main window. Applies immediately.
 settings-radio-reference-error-parts-per-million-2 = Reference error in parts per million, applied by the device itself. Applies immediately.
 settings-radio-radio-s-tuner = This radio's tuner
 settings-radio-tuner = Tuner
@@ -2054,6 +2071,14 @@ settings-radio-automatic-board-receives-switched-transmit = On Automatic the boa
 settings-radio-limesdr-support-has-not-been = LimeSDR support has not been verified against hardware. This is the last session's trace, for an issue report.
 settings-radio-gains-filters-corrections-antenna-sockets = Gains, filters, corrections, the antenna sockets and every LimeRFE control — its connectors, band, relays, attenuator, notch and fan — apply immediately. The board, the receive chain, the sample rate, arming transmit and the LimeRFE's connection take effect on Apply.
 
+## Settings window, Radio tab: the PlutoSDR's second receive chain (issue #525).
+## Its other controls share the LimeSDR's second-chain messages above.
+
+settings-radio-pluto-rx2 = Second receive chain (RX2)
+settings-radio-pluto-rx2-intro = On a 2R2T board (Pluto+, PlutoSky R2 with 2R2T firmware) this radio can keep RX2 for itself: as a second aerial, or as a sample of your own transmitter for PureSignal. RX2 shares the oscillator and the clock with RX1, so it hears the same span at the same instant, and it runs at a fixed gain with its AGC off. While it is used here it is not free for a second radio tab. Changing what it is used for takes effect on Apply.
+settings-radio-pluto-rx2-gain = RX2 gain
+settings-radio-pluto-ps-needs-full-duplex = PureSignal needs Full duplex on and the PTT pins off: the coupler is only heard while receive keeps running through the over.
+
 ## Settings window, Radio tab: messages with values
 
 settings-radio-fill-from = FILL FROM { $name }
@@ -2103,8 +2128,8 @@ topbar-logbook-spots-awards-memories-scanner = Logbook, spots, awards, memories,
 topbar-system = SYSTEM
 topbar-linked = Linked
 topbar-not-linked = Not linked
-topbar-bar-trace = bar / trace
-topbar-needle-bar-trace = needle / bar / trace
+topbar-bar-trace = bar / LEDs / trace
+topbar-needle-bar-trace = needle / bar / LEDs / trace
 topbar-swap-vfos = Swap VFOs
 topbar-copy-b = Copy A to B
 topbar-clip = Clipboard: left fills / right clears
@@ -2142,9 +2167,10 @@ topbar-return-selector-top-bar-popup = Return the selector to the top-bar popup
 topbar-dec-off = DEC off
 topbar-elad-bw-hint = ELAD span (not the BW receive filter): the radio streams { $khz } kHz, the width of the whole panadapter. Click for the next wider rate, right-click for the next narrower; either saves it and reopens the radio, like Sample rate in Settings → Radio. On an FDM-DUO every rate above 192 kHz loads ELAD's wide image (about 7 s, from the driver FDM-SW2 or SDR Console installs), and 192 kHz puts the radio back in stand-alone.
 topbar-sdrplay-if-hint = Single tuner at a low IF (1.620 MHz) instead of zero IF: no DC spike, LO leakage or image at the centre. On by default up to 2 Msps; a wider rate runs at zero IF, and a click there goes to 2 Msps at the low IF. Switching reopens the radio.
-topbar-sdrplay-if-low-hint = Low IF (1.620 MHz): no DC spike, LO leakage or image mid-span. Click: zero IF, for rates above 2 Msps.
-topbar-sdrplay-if-zero-hint = Zero IF: DC spike, LO leakage and image mid-span look like signals. Reduce bandwidth to 2 Msps to use low IF, avoiding these artifacts: click.
-topbar-sdrplay-if-dual = An RSPduo running both tuners is at a low IF anyway
+topbar-sdrplay-if-on-hint = IF 1.620 MHz: LO beside the band, no DC spike, LO leakage or image mid-span. Click: IF 0, the wider rate left earlier comes back. Reopens the radio.
+topbar-sdrplay-if-off-hint = IF 0, direct conversion: LO on the band, so DC spike, LO leakage and image mid-span look like signals. Click: IF 1.620 MHz at 2 Msps. Reopens the radio.
+topbar-sdrplay-rate-hint = Sample rate: span of the whole panadapter. Click wider, right-click narrower. Above 2 Msps IF 0 only, above 6 Msps fewer ADC bits. Reopens the radio.
+topbar-sdrplay-if-dual = An RSPduo running both tuners is at IF 1.620 MHz anyway
 topbar-vol = Vol
 topbar-counted-steps-not-decibels-what =
     {""}
@@ -2163,6 +2189,9 @@ topbar-rx888-tuner-auto-hint =
 topbar-rx888-tuner-agc-hint =
     R828D AGC: own LNA and mixer loops
     Lit = on; manual tuner gain held
+topbar-sdrplay-auto-lna-hint =
+    Click LNA for automatic: the receiver picks the LNA state by itself
+    Lit = on; the rail then sets the most gain it may use
 topbar-plutosdr-s-own-agc-setting =
     {""}
 
@@ -2243,40 +2272,12 @@ topbar-fm-deemph = DE-EMPH
 topbar-fm-deemph-hint = De-emphasis 6 dB/octave above 300 Hz; off for transmitters without pre-emphasis
 topbar-fm-decrackle-sens-hint = Sensitivity: magnitude dip below this share of its mean; 0.2 default, higher repairs more
 topbar-sam-sideband = SAM
-topbar-sam-dsb = DSB
-topbar-sam-dsb-hint = Both sidebands weighted equally; classic SAM, no delay
+topbar-sam-mrc-hint = MRC: sidebands combined by quality, noise measured per sideband and removed; against fading, for music too. Off: classic SAM
+topbar-sam-mem-boost-hint = Pattern memory: 0 = MRC+NR only, no delay; up to 1 fills fading notches from the last 3 s, 0.5 s delay
 topbar-sam-mrc-chip = MRC
-topbar-sam-mrc-hint = USB and LSB combined per frequency by quality (maximal ratio), PLL gain follows carrier level
-    Usually the best choice against selective fading; ~27 ms delay
-topbar-sam-usb = USB
-topbar-sam-usb-hint = Upper sideband only, synchronously detected; against interference below the carrier
-    PLL gain follows carrier level; ~27 ms delay
-topbar-sam-lsb = LSB
-topbar-sam-lsb-hint = Lower sideband only, synchronously detected; against interference above the carrier
-    PLL gain follows carrier level; ~27 ms delay
-topbar-sam-tau-short = 0.2 s
-topbar-sam-tau-mid = 0.5 s
-topbar-sam-tau-long = 1 s
-topbar-sam-tau-hint = MRC averaging time of sideband quality; shorter follows fast fading, longer is steadier
+topbar-sam-mem-boost = Degree
 topbar-nr-filters = FILTERS
-topbar-sk-filter-hint = SK post-filter refines neural or other noise removal: penalises unwanted noise
-    (the filter resonates, leading to echo) · filter by HDZ
-topbar-sk-filter-tau-hint = Time constant tau: long = filter curve, short (0.1 s) = syllable gate too
-topbar-sk-filter-open = open
-topbar-sk-filter-close = close
-topbar-sk-filter-open-hint = Open: how fast a bin opens when speech arrives in it
-topbar-sk-filter-close-hint = Close: how fast it shuts afterwards; short = less reverb
-topbar-sk-filter-width = width
-topbar-sk-filter-width-hint = Mask smoothing, ± bins of 47 Hz; wider = less ringing, coarser
-topbar-sk-filter-after-nr = after NR
-topbar-sk-filter-after-nr-hint = SK behind RNN/DFNR — and behind the AGC, so what the filter takes away stays away (see the boost beside it); off: ahead of the AGC, which restores the level
-topbar-sk-filter-boost-hint = Boost after the SK filter, 0–18 dB (5 dB), softly limited under full scale: behind NR nothing restores the level the filter takes
-topbar-sk-filter-boost-before-nr = Ahead of NR the AGC restores the level; the boost applies behind NR only
-topbar-sk-filter-caption = SK POST-FILTER
-topbar-sk-filter-reset-hint = SK back to defaults: τ 0.1 s, open 0.01 s, close 1 s, width ±1, ahead of NR
-topbar-sk-filter-before-nr = ahead of NR
-topbar-sk-preset-hint = Click loads, right-click stores the current values
-    { $values }
+topbar-sk-filter-hint = SK post-filter refines neural or other noise removal: penalises residual noise. Fixed recipe: τ 0.10 s, open 0.010 s, close 0.11 s, width ±3, after NR, +6 dB.
 topbar-hum-filter-hint = High-pass 300 Hz: 50/60 Hz mains hum and harmonics
 topbar-tone = TONE
 topbar-ctcss-dcs-no-sub-audible = CTCSS / DCS — no sub-audible tone on this signal
@@ -2294,6 +2295,10 @@ topbar-radio-s-separate-receiving-antenna =
     The radio's separate receiving antenna, switched into the receive path or out of it — its own RX ANT setting. The aerial on the main socket stays on transmit either way.
 
     The radio remembers this per band itself, so sdroxide reads it back after every band change rather than putting back what it last saw: clicking here is the only thing that moves it.
+topbar-hermes-lite-pa =
+    The Hermes-Lite 2's onboard power amplifier. ON, transmit goes out of the antenna jack through the PA. OFF, transmit appears only at the low-power RF1 output and the T/R relay stays in receive, for driving a transverter or an external amplifier.
+
+    The choice is remembered per band, and put back the next time the dial crosses into that band. The Settings checkbox is the setting a band starts with before you have chosen one here.
 topbar-elad-xvtr =
     The FDM-DUO's transverter port (menu 33 TX OUT). Lit, the radio sends its transmit out of the 0 dBm RF OUT SMA instead of the PA, and receive moves to the RX-only socket where the transverter's IF comes back. Out, transmit returns to the PA on RTX and receive to the socket it was on.
 
@@ -2304,10 +2309,8 @@ topbar-radio-s-own-power-switch =
     For ON to reach anything the radio's control end has to stay awake while it is off: Network Control over the LAN, or a CI-V port still fed from the mains on a set switched off at the front.
 topbar-switch-radio = Switch the radio on
 topbar-switch-radio-off-audio-meters = Switch the radio off. The audio and the meters stop with it.
-topbar-what-second-aerial-click-swap =
-    What the second aerial is for — click to swap.
-
-    CANCEL subtracts it from the first, in the gain, phase and delay that make a local noise source line up on both: the DSP form of a noise-cancelling phaser. COMBINE adds the two in the phase that reinforces, weighted by how well each hears — diversity reception, which fills in fades.
+topbar-div-cancel-hint = CANCEL: the second aerial is subtracted from the first, in the gain, phase and delay that line a local noise source up on both — a noise-cancelling phaser in DSP. Click: COMBINE.
+topbar-div-combine-hint = COMBINE: the two aerials are added in the phase that reinforces, weighted by how well each hears — diversity reception, which fills in fades. Click: CANCEL.
 topbar-hold = HOLD
 topbar-stop-filter-moving-reach-moment = Stop the filter moving. Reach for this the moment a null appears: a filter left adapting will re-aim itself at whatever becomes loudest, which on a quiet band is the station you are listening to.
 topbar-restart = RESTART
@@ -2431,9 +2434,6 @@ topbar-memory-channels = Memory channels
 topbar-scanner-stopped-signal = Scanner — stopped on a signal
 topbar-scanner-running = Scanner — running
 topbar-scan-memory-channels-frequency-range = Scan memory channels or a frequency range
-topbar-hfdl-ground-network-decode-log = HFDL ground network — the decode log and aircraft map, below the waterfall. Switch the decoder on with LISTEN inside the panel.
-topbar-hfdl-ground-network-decoding-now = HFDL ground network — decoding now. Open the panel.
-topbar-hfdl-ground-network-aircraft-shortwave = HFDL ground network — the aircraft shortwave data link, one listening channel at a time
 topbar-grid-tracker-worked-maidenhead-squares = Grid tracker — worked Maidenhead squares on a map, with what is heard
 topbar-amplifier-set-up-hardrock-under = Amplifier — set up a Hardrock under Settings → Amplifier
 topbar-settings-device-gains-antennas-audio = Settings — device gains, antennas, audio devices
@@ -2445,13 +2445,16 @@ topbar-recent = RECENT
 topbar-recent-empty =
     Fills after 3 s on a place
 topbar-mode = MODE
-# The two halves of DIGITAL in the band/mode menu: modes for working other
-# stations, and services one listens to.
-topbar-ham = HAM
-topbar-monitor = MONITOR
-# Small headings over the groups inside HAM and MONITOR.
-topbar-digi-talk = Talk
-topbar-digi-modes = Digi modes
+topbar-recent-more = { $n } MORE
+topbar-recent-less = LESS
+topbar-mode-tab-voice = Voice
+topbar-mode-tab-broadcast = Broadcast
+topbar-mode-tab-keyboard = Keyboard
+topbar-mode-tab-weak = Weak signal
+topbar-mode-tab-utility = Utility
+topbar-mode-legend-tx = transmits
+topbar-mode-legend-rx = receive only
+# Small headings in the band/mode menu: MODE tabs and the groups inside them.
 topbar-digi-image = Image
 topbar-digi-data = Data
 topbar-digi-aviation = Aviation
@@ -2528,7 +2531,6 @@ topbar-chip-public-sdr = PUBLIC SDR
 topbar-chip-mail = MAIL
 topbar-chip-mem = MEM
 topbar-chip-scan = SCAN
-topbar-chip-hfdl = HFDL
 topbar-chip-grid = GRID
 topbar-chip-amp = AMP
 topbar-chip-settings = ⚙ SETTINGS
@@ -4316,6 +4318,13 @@ scanner-settles = Settles for
 scanner-settles-hint = Wait per slice after retuning, before the spectrum is read. Longer: steadier picture, slower sweep.
 scanner-pano-width = Slice width
 scanner-pano-width-hint = Share of the receiver's span each slice uses. Less: clear of the edge roll-off; more: faster sweep. Slices overlap by 10 %.
+scanner-pano-level = Level
+scanner-pano-hold = HOLD GAIN
+scanner-pano-hold-hint = Gain fixed during sweep: SDRplay AGC, auto LNA, band gains.
+    Restored on stop, not saved.
+scanner-pano-flat = FLAT
+scanner-pano-flat-hint = Passband curve learned over slices, subtracted per slice.
+    Flattens scalloped floor; carriers stay.
 scanner-pano-pause = Pause after each line
 scanner-pano-pause-hint = Wait after each full sweep before the next one starts. 0: sweep without a break.
 scanner-pano-now = Now
@@ -4414,6 +4423,11 @@ adsb-drop-list-after = Drop from list after
 adsb-nothing-heard-all = with nothing heard at all
 adsb-online-lookups = Online lookups
 adsb-online-lookups-hint = routes, airlines, registrations and airports from the internet
+adsb-standing-data = Standing data
+adsb-standing-data-line = { $map } map airports · { $files } files · { $pending } waiting · { $failed } failed
+adsb-standing-data-reload = RELOAD
+adsb-standing-data-reload-tip = Fetch airports, routes, airlines and registrations again from the internet, past the copies on disk
+adsb-standing-data-offline = Online lookups are off
 adsb-trail-length = Trail length
 adsb-points = {" "}points
 adsb-history-dots-behind-each-target = history dots behind each target
@@ -4447,12 +4461,8 @@ adsb-lic-nasa = NASA, free
 adsb-chip-clouds = CLOUDS
 adsb-chip-clouds-tip = Cloud cover from satellites, hourly, worldwide
   NOAA/NESDIS via nowCOAST, public domain · right-click: source
-adsb-chip-storms = STORMS
-adsb-chip-storms-tip = Thunderstorm cells, estimated from cold cloud tops, hourly
-  NOAA/NESDIS via nowCOAST, public domain · right-click: source
 adsbmap-clouds-credit = Clouds: NOAA/NESDIS satellite mosaic, { $time }
 adsbmap-clouds-loading = Clouds: NOAA/NESDIS, loading …
-adsbmap-storm = Thunderstorm: tops { $top } km, ~{ $rate } flashes/min
 adsb-chip-wx = WEATHER
 adsb-chip-wx-tip = Precipitation: { $src }
   { $lic } · right-click: source
@@ -4471,8 +4481,8 @@ adsb-wx-source = Weather radar
 adsb-map-stamp = Map stamp, bottom right
 adsb-map-stamp-tip = Source, aircraft on the map, UTC time
   for screenshots
-adsb-alt-planes = With ALT: aircraft in altitude colour (off: white)
-adsb-alt-planes-tip = Symbol colour with ALT: colour of the altitude now, or white
+adsb-alt-planes = With ALT/SIG: aircraft in trail colour (off: white)
+adsb-alt-planes-tip = Symbol colour with ALT or SIG: altitude or signal now, or white
   selected, pointer and emergency stay highlighted
 adsb-wx-auto = AUTO
 adsb-wx-auto-tip = By location: DWD, US, Canada; else satellite (WORLD)
@@ -4564,6 +4574,25 @@ adsb-chip-map = MAP
 adsb-chip-map-tip = Map on the right
 adsb-chip-plots = PLOTS
 adsb-chip-plots-tip = Bar chart of the log's lines on the right
+adsb-chip-graphs = GRAPHS
+adsb-chip-graphs-tip = Station over time: rate, aircraft, range
+  With a readsb feed also signal, noise, temperature, WiFi
+adsb-graph-rate = Messages
+adsb-graph-aircraft = Aircraft
+adsb-graph-heard = heard
+adsb-graph-placed = placed
+adsb-graph-range = Distance of positions
+adsb-graph-max = max
+adsb-graph-q75 = 75 %
+adsb-graph-median = median
+adsb-graph-level = Level
+adsb-graph-signal = signal
+adsb-graph-noise = noise
+adsb-graph-strong = Strong signals (> −3 dBFS)
+adsb-graph-temp = Temperature
+adsb-graph-wifi = WiFi
+adsb-graph-note-local = Every 10 s from this decoder; aircraft and range over the last minute
+adsb-graph-note-remote = Every 10 s; level and strong share from the feed's readsb, temperature and WiFi from its station.json; red tick = supply or heat limit
 adsb-plot-x = X axis
 adsb-plot-daytime = Daytime (h)
 adsb-plot-height = Height (FL)
@@ -4588,12 +4617,17 @@ adsb-wd-su = Sun
 adsb-chip-airports = AIRPORTS
 adsb-chip-airports-tip = Airports with code, more as you zoom in
   OurAirports, public domain · right-click: source
+adsb-chip-airports-have = { $n } from OurAirports; missing ones: ADS-B SETUP › RELOAD
+adsb-chip-airports-offline = None in yet: ADS-B SETUP › Online lookups
+adsb-chip-airports-loading = Loading from OurAirports; stuck: ADS-B SETUP › RELOAD
 adsb-chip-range = RANGE
 adsb-chip-range-tip = Reception per 5° and 10 km, continuous tracks only (gap ≤ 20 s).
-adsb-chip-alt = ALT
-adsb-chip-alt-tip = Trail coloured by altitude, legend at the bottom
   points of the flight tracks, last 10 min
     Brightness = signal, line = outermost steady reception
+adsb-chip-alt = ALT
+adsb-chip-alt-tip = Trail coloured by altitude, legend at the bottom
+adsb-chip-sig = SIG
+adsb-chip-sig-tip = Trail coloured by signal level (dBFS) at each point, aircraft by level now; legend below
 adsb-chip-range-no-home = Needs a position: locator in the digimode setup
 adsb-chip-pointer = CURSOR
 adsb-chip-pointer-tip = Pointer details: bearing, distance, coverage cell
@@ -5270,6 +5304,8 @@ speech-browser-client-cannot-speak-yet = the browser client cannot speak yet
 ## freqdisplay (src/widgets/freq_display.rs)
 
 freqdisplay-double-click-type-frequency = Double-click to type a frequency
+freqdisplay-right-click-sets-step = Right-click to tune in steps of this digit
+freqdisplay-shift-right-click-zeros = Shift + right-click or middle-click to zero this digit and those to its right
 freqdisplay-tap-type-frequency = Tap to type a frequency
 
 ## solarstate (src/solar3d/state.rs)
@@ -5382,6 +5418,7 @@ adsb-row-range = range
 adsb-row-position = position
 adsb-row-signal = signal
 adsb-row-carrier = carrier
+adsb-row-rx = reception
 adsb-row-frames = frames
 rade-transmitting = transmitting
 decodes-odd = ODD
@@ -5413,6 +5450,9 @@ winlink-to-heading = TO
 adsbmap-ft-min =
     {""}
     { $vr } ft/min
+adsbmap-sig-seen =
+    {""}
+    SIG { $sig } dBFS   seen { $s } s ago
 
 ## aismap: messages with values (src/ais_map.rs)
 
@@ -5977,6 +6017,7 @@ winlink-cc-list = cc { $cc }
 spots-n-of-total = { $n } of { $total }
 wefax-n-of-total = { $n } of { $total }
 adsb-range-bearing = { $km } km at { $bearing }°
+adsb-rx-share = { $pct } % of positions, last { $secs } s
 ais-range-bearing = { $km } km at { $bearing }°
 
 ## More values from sdroxide-types, as pickers name them (src/i18n/labels.rs).
@@ -5989,6 +6030,8 @@ rtl-sdr-agc-rtl = RTL digital AGC
 rtl-sdr-agc-both = Tuner + RTL AGC
 mode-control-cat = CAT
 mode-control-radio = Radio controlled
+external-ptt-allow = Allow
+external-ptt-disable = Disable
 line-state-none = None
 line-state-high = High
 line-state-low = Low
@@ -6219,6 +6262,9 @@ nr-level-nr2-high = NR2 High
 nr-level-df-low = DFNR Low
 nr-level-df-med = DFNR Med
 nr-level-df-high = DFNR High
+nr-level-voice-low = VOICE Low
+nr-level-voice-med = VOICE Med
+nr-level-voice-high = VOICE High
 nr-strength-low = Low
 nr-strength-med = Med
 nr-strength-high = High
@@ -6290,7 +6336,7 @@ rifp-encoding-group4 = G4
 rifp-encoding-group3 = G3
 scan-kind-memories = MEM
 scan-kind-range = RANGE
-scan-kind-panorama = PANO
+scan-kind-panorama = BUILD PANO
 scan-resume-carrier = CARRIER
 scan-resume-timed = TIMED
 scan-resume-manual = MANUAL
@@ -6884,3 +6930,20 @@ hfdl-feed-sbs-status = { $clients ->
         [one] 1 client
        *[other] { $clients } clients
     } connected · { $n } positions sent
+
+backend-perseus = Microtelecom Perseus (USB)
+
+# Perseus SDR is the vendor's product name and stays as it is.
+settings-radio-no-perseus-found-press = No Perseus receiver found — search again
+
+settings-radio-settled-at-open = settled at open: the receiver reprograms its FPGA for this rate, so changing it reopens the radio
+
+settings-radio-preselector = Preselector
+
+settings-radio-preselector-hover = The receiver's preselector filter. Usable only above 1.5 MHz; below that the radio switches it out, where in circuit it would remove the signal rather than the band.
+
+settings-radio-perseus-below-1-5-mhz = Receive only. Below 1.5 MHz the preselector is switched out automatically: in circuit there it removes the signal rather than the broadcast band.
+
+settings-radio-dither-hover = Hardware dithering in the ADC: a little noise added so its lowest bits behave linearly. Off is the quiet band; on is the cleaner measurement.
+
+settings-radio-preamp-hover = The ADC's preamplifier — the receiver's second gain stage, worth about 10 dB. Off unless a quiet band needs it: it raises the noise floor with the signal.

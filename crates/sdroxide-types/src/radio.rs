@@ -172,10 +172,16 @@ pub enum Backend {
     /// demod-audio CAT rig, minus the serial. Appended last, for the same
     /// reason as `SmartSdr` above.
     UsbAudio,
+    /// Microtelecom Perseus: a 14-bit HF receiver with its own 24-bit I/Q
+    /// stream, driven through the vendor's `libperseus-sdr` (LGPL-2.1-or-
+    /// later, found with dlopen at runtime like the SDRplay and Fobos
+    /// backends). Receive only. Appended last, for the same reason as
+    /// `SmartSdr` above.
+    Perseus,
 }
 
 impl Backend {
-    pub const ALL: [Backend; 23] = [
+    pub const ALL: [Backend; 24] = [
         Backend::Auto,
         Backend::Soapy,
         Backend::Cat,
@@ -199,6 +205,7 @@ impl Backend {
         Backend::HydraSdr,
         Backend::Fobos,
         Backend::UsbAudio,
+        Backend::Perseus,
     ];
     pub fn label(self) -> &'static str {
         match self {
@@ -225,6 +232,7 @@ impl Backend {
             Backend::HydraSdr => "HydraSDR RFOne (USB)",
             Backend::Fobos => "RigExpert Fobos SDR (USB)",
             Backend::UsbAudio => "USB audio radio (sound card)",
+            Backend::Perseus => "Microtelecom Perseus (USB)",
             Backend::None => "Not configured",
         }
     }
@@ -806,6 +814,25 @@ impl LineState {
     }
 }
 
+/// Whether this radio's own PTT (mic, foot switch, front panel) is followed:
+/// reported over CAT or seen on the T/R switch's transmit sense input.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum ExternalPtt {
+    #[default]
+    Allow,
+    Disable,
+}
+
+impl ExternalPtt {
+    pub const ALL: [ExternalPtt; 2] = [ExternalPtt::Allow, ExternalPtt::Disable];
+    pub fn label(self) -> &'static str {
+        match self {
+            ExternalPtt::Allow => "Allow",
+            ExternalPtt::Disable => "Disable",
+        }
+    }
+}
+
 /// How to key the transmitter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum PttMethod {
@@ -1189,6 +1216,8 @@ pub struct CatConfig {
     /// by every other family, which have no such choice to make.
     #[serde(default)]
     pub trusdx_audio: TrUsdxAudio,
+    /// Follow the radio's own PTT, or ignore it.
+    pub external_ptt: ExternalPtt,
 }
 
 /// The slowest CI-V link the scope sweeps fit down. A sweep is ~500 bytes of
@@ -1323,6 +1352,7 @@ impl Default for CatConfig {
             family: CatFamily::default(),
             serial: SerialConfig::default(),
             ptt: PttMethod::default(),
+            external_ptt: ExternalPtt::default(),
             poll_hz: 2.0,
             mode_control: ModeControl::default(),
             digi_mode: DigiMode::default(),
@@ -5374,6 +5404,18 @@ impl PlutoPtt {
     }
 }
 
+/// The Pluto's second receive chain, and what is done with it.
+///
+/// The same block a LimeSDR's second chain uses ([`LimeAuxConfig`]), because it
+/// is the same idea on the same kind of part: two receive chains on one
+/// synthesiser and one clock, so the second hears the same span at the same
+/// instant as the first. The DSP behind it — the adaptive combiner and the
+/// predistortion loop — is shared too, and so are its controls.
+///
+/// [`LimeAuxConfig::antenna`] is not used on a Pluto: the AD9361 selects one
+/// receive port for both chains.
+pub type PlutoAuxConfig = LimeAuxConfig;
+
 /// ADALM-Pluto (PlutoSDR) backend configuration.
 ///
 /// The device is reached over the network — which the USB cable already
@@ -5462,6 +5504,16 @@ pub struct PlutoConfig {
     /// whole time in FDD, so nothing would ever toggle.
     #[serde(default)]
     pub ptt_gpo: PlutoPtt,
+    /// The second receive chain on a 2R2T firmware, used by this radio as a
+    /// second aerial (diversity) or as transmit feedback (PureSignal) rather
+    /// than by a radio tab of its own (issue #525).
+    ///
+    /// Only honoured on the RX1 radio — it owns the transmitter and the chain
+    /// being borrowed is RX2. While it is on, RX2 is not free for another tab.
+    /// PureSignal also needs [`Self::full_duplex`]: the coupler is only heard
+    /// if receive keeps running through the over.
+    #[serde(default)]
+    pub aux: PlutoAuxConfig,
 }
 
 impl Default for PlutoConfig {
@@ -5486,6 +5538,7 @@ impl Default for PlutoConfig {
             mute_on_tx: false,
             duplex: PlutoDuplex::default(),
             ptt_gpo: PlutoPtt::default(),
+            aux: PlutoAuxConfig::default(),
         }
     }
 }
@@ -5507,6 +5560,19 @@ impl PlutoConfig {
     /// renders them as sliders — the Pluto settings panel drives them directly.
     pub const AGC_ELEMENT: &'static str = "AGC";
     pub const PPM_ELEMENT: &'static str = "PPM";
+    /// The second chain and what it feeds — the same names a LimeSDR's use, so
+    /// the main window's diversity strip drives either without knowing which
+    /// board is behind it.
+    pub const AUX_GAIN_ELEMENT: &'static str = LimeConfig::AUX_GAIN_ELEMENT;
+    pub const DIV_MODE_ELEMENT: &'static str = DIV_MODE_ELEMENT;
+    pub const DIV_RATE_ELEMENT: &'static str = DIV_RATE_ELEMENT;
+    pub const DIV_TAPS_ELEMENT: &'static str = DIV_TAPS_ELEMENT;
+    pub const DIV_FREEZE_ELEMENT: &'static str = DIV_FREEZE_ELEMENT;
+    pub const DIV_RESET_ELEMENT: &'static str = DIV_RESET_ELEMENT;
+    pub const PS_BINS_ELEMENT: &'static str = LimeConfig::PS_BINS_ELEMENT;
+    pub const PS_RATE_ELEMENT: &'static str = LimeConfig::PS_RATE_ELEMENT;
+    pub const PS_FREEZE_ELEMENT: &'static str = LimeConfig::PS_FREEZE_ELEMENT;
+    pub const PS_RESET_ELEMENT: &'static str = LimeConfig::PS_RESET_ELEMENT;
 
     /// Sample rates offered in the UI.
     ///
@@ -5515,16 +5581,15 @@ impl PlutoConfig {
     /// Ethernet gadget will actually carry: 2 Msps of 16-bit I/Q is 64 Mbit/s
     /// before framing, which is already most of the link.
     ///
-    /// The entries below [`Self::NO_FIR_FLOOR_HZ`] need a FIR configuration
-    /// loaded into the part, which sdroxide does not do — a stock Pluto rounds
-    /// them all up to that floor and says so on connect. They are still offered
-    /// because a board someone else has configured, or an IIO device that is
-    /// not a Pluto at all, can honour them.
+    /// The entries below [`Self::NO_FIR_FLOOR_HZ`] need a decimating FIR
+    /// loaded into the part. sdroxide loads one when the board accepts a FIR
+    /// configuration; a board that does not rounds them up to that floor and
+    /// says so on connect.
     pub const SAMPLE_RATES: [f64; 6] =
         [521_000.0, 1_000_000.0, 2_000_000.0, 2_500_000.0, 3_840_000.0, 5_000_000.0];
 
-    /// The lowest rate an AD936x can produce with its FIR decimator bypassed,
-    /// which is how a Pluto arrives and how sdroxide leaves it.
+    /// The lowest rate an AD936x can produce with its FIR decimator bypassed.
+    /// Below it sdroxide loads a decimate-by-4 FIR and leaves it enabled.
     ///
     /// The part's clock-chain solver accepts a rate only if `rate × 12` clears
     /// the ADC's 25 MHz minimum, so the true floor is 25 MHz / 12 = 2083333.33
@@ -6052,6 +6117,16 @@ pub struct SdrPlayConfig {
     /// use. Turning it on also lifts the AGC set-point ceiling to 0 dBFS.
     #[serde(default)]
     pub extended_if_gr: bool,
+    /// Let the receiver choose its own LNA state: more attenuation while the
+    /// service reports the converter overloaded or the IF AGC has run out of
+    /// reduction, less again once neither is true — never less than
+    /// [`Self::lna_state`], which becomes the most front-end gain the loop may
+    /// use rather than the state the receiver sits in.
+    ///
+    /// Off by default, like the Hermes-Lite's overload loop and for its
+    /// reason: it moves a control the operator set.
+    #[serde(default)]
+    pub auto_lna: bool,
     /// RSPduo only: run the other tuner too — combined with this one, or as a
     /// radio of its own. Read from `radio.json` under either name: the block
     /// was called `diversity` when combining was all it could do.
@@ -6100,6 +6175,7 @@ impl Default for SdrPlayConfig {
             hdr: false,
             hdr_bw: SdrPlayHdrBw::default(),
             extended_if_gr: false,
+            auto_lna: false,
             duo: SdrPlayDuo::default(),
             low_if: true,
         }
@@ -6227,6 +6303,11 @@ impl SdrPlayConfig {
     pub const HDR_BW_ELEMENT: &'static str = "HDRBW";
     /// Whether the IF gain reduction may go below the API's 20 dB floor.
     pub const EXTENDED_IF_GR_ELEMENT: &'static str = "EXTGR";
+    /// Whether the LNA state is chosen automatically — [`Self::auto_lna`].
+    /// Unlike the switches above, the source reports this one back beside its
+    /// gains, because the main window carries it on the LNA rail's label,
+    /// which is lit while the loop runs and has to show how the receiver stands.
+    pub const AUTO_LNA_ELEMENT: &'static str = "AUTOLNA";
     /// The RSPduo's second tuner and the diversity filter, through the same
     /// door — the filter's names being the shared ones ([`DIV_MODE_ELEMENT`]
     /// and friends). The two gains are carried negated, like the main
@@ -7339,6 +7420,102 @@ impl FobosConfig {
     ];
 }
 
+/// One Perseus receiver the vendor library can see.
+///
+/// Only the ordinal: a Perseus reports no serial number until it is opened, and
+/// opening one downloads its firmware (several seconds, and the receiver stops
+/// being idle). A Rescan that opened every unit just to name it would be both
+/// slow and noisy, so the list is by the order `perseus_init` returns, and the
+/// serial the unit reports at open appears in the stream label instead.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PerseusDevice {
+    /// Zero-based ordinal, the argument `perseus_open` takes.
+    pub index: u32,
+}
+
+impl PerseusDevice {
+    pub fn label(&self) -> String {
+        format!("Perseus SDR #{}", self.index + 1)
+    }
+}
+
+/// Microtelecom Perseus (USB) backend configuration. Receive only, through the
+/// vendor's `libperseus-sdr` — LGPL-2.1-or-later, found with dlopen at runtime
+/// the way the SDRplay, LimeSDR and Fobos backends find theirs, so this crate
+/// ships in every build variant without the library needing to be installed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PerseusConfig {
+    /// Which receiver, by the ordinal [`PerseusDevice::index`] carries.
+    pub device: u32,
+    /// One of [`PerseusConfig::SAMPLE_RATES`]. The firmware images the library
+    /// ships decide which of them the receiver actually offers, and the list
+    /// from the opened receiver is what the panel shows.
+    pub sample_rate_hz: f64,
+    /// The receiver's four-position attenuator, in dB: 0, 10, 20 or 30.
+    pub attenuator_db: u8,
+    /// The preselector. Its filter is unusable below
+    /// [`PerseusConfig::PRESELECTOR_MIN_HZ`], where it cuts the signal away; the
+    /// source forces it off below that whatever this says.
+    pub preselector: bool,
+    /// Hardware dithering in the ADC (`perseus_set_adc`). Off by default: it
+    /// trades a little noise for linearity in the ADC's low bits, and a listener
+    /// on a quiet band hears the difference.
+    pub dither: bool,
+    /// The ADC's preamplifier — the receiver's second gain stage, worth about
+    /// 10 dB. Off by default for the same reason an attenuator is set by hand:
+    /// it is the operator's call what the front end does.
+    pub preamp: bool,
+}
+
+impl Default for PerseusConfig {
+    fn default() -> Self {
+        PerseusConfig {
+            device: 0,
+            sample_rate_hz: 192_000.0,
+            attenuator_db: 0,
+            preselector: true,
+            dither: false,
+            preamp: false,
+        }
+    }
+}
+
+impl PerseusConfig {
+    /// The attenuator as it rides `Command::SetGain`, in dB.
+    pub const ATT_ELEMENT: &'static str = "ATT";
+    /// The preselector as it rides `Command::SetGain`: `0.0` off, `1.0` on —
+    /// the same convention `FobosConfig::CLK_EXTERNAL_ELEMENT` uses, so a
+    /// switch needs no `Command` variant of its own.
+    pub const PRESEL_ELEMENT: &'static str = "PRESEL";
+    /// Hardware dithering, the same way: `0.0` off, `1.0` on.
+    pub const DITHER_ELEMENT: &'static str = "DITHER";
+    /// The ADC preamplifier, the same way.
+    pub const PREAMP_ELEMENT: &'static str = "PREAMP";
+    /// Below this the preselector's filter cuts the signal away.
+    pub const PRESELECTOR_MIN_HZ: f64 = 1_500_000.0;
+    /// The four positions of the attenuator switch.
+    pub const ATTENUATOR_STEPS_DB: [u8; 4] = [0, 10, 20, 30];
+
+    /// The rates the vendor library ships firmware images for: one per `.rbs`
+    /// in its own source tree. The opened receiver reports its own list and
+    /// that is what the panel shows; this is the fallback, and
+    /// [`PerseusConfig::default`]'s rate must appear in both or the dropdown
+    /// renders it as selected text with no entry behind it.
+    pub const SAMPLE_RATES: [f64; 10] = [
+        48_000.0,
+        95_000.0,
+        96_000.0,
+        125_000.0,
+        192_000.0,
+        250_000.0,
+        500_000.0,
+        1_000_000.0,
+        1_600_000.0,
+        2_000_000.0,
+    ];
+}
+
 /// Where the antenna this radio listens on actually is.
 ///
 /// The station's locator says where the *operator* is, and for a radio in the
@@ -7598,6 +7775,11 @@ pub struct RadioConfig {
     ///
     /// Appended last: the protocol numbers fields by position.
     pub dwell_recentre_off: bool,
+    /// Microtelecom Perseus. Appended last for the same reason as every field
+    /// above it: `RadioConfig` rides `ServerMsg::RadioConfig` and
+    /// `Command::SetRadioConfig` **whole**, so a peer one field short reads the
+    /// tail of every one of them out of step (`PROTO_VERSION` 226).
+    pub perseus: PerseusConfig,
 }
 
 impl RadioConfig {

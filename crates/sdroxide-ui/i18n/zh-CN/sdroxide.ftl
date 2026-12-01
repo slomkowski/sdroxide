@@ -91,6 +91,9 @@ settings-ui-tuning-snap = 首次按下时对齐到步进
 settings-ui-smoothing = 瀑布图平滑
 settings-ui-smoothing-interpolate = 插值
     .hint = 当显示宽度大于变换的分辨率时，把每个屏幕像素与其周围的频点和行混合，使信号看起来是连续的。若要用矩形瀑布图（每个频点一个方块、每行一个方块）从图像上读取信号形状，则应关闭它：插值后的信号与真正更宽的信号无法区分。更大的 FFT（FFT 芯片）是另一半的关键。
+settings-ui-waterfall-time-labels = 瀑布图时间
+settings-ui-waterfall-time-labels-show = 左侧显示 UTC 时间
+    .hint = 在瀑布图的时间线旁标注 UTC 时间。关闭后保留标记整点时间的淡色线，只去掉标签。
 settings-ui-clock = 时钟
 settings-ui-clock-show = 全景图上显示 UTC 与本地时间
     .hint = 在全景图右上角显示挂钟，同时给出 UTC 和你自己的时间。
@@ -566,12 +569,17 @@ settings-controls-panadapter-mouse = 全景图鼠标
 settings-controls-wheel = 滚轮
 settings-controls-wheel-shift = 滚轮 + Shift
 settings-controls-tune-step = 调谐步进
+settings-controls-points-per-step = 每步的平滑滚动量
+settings-controls-points-per-step-hover = 多少点平滑滚动算作一步：触控板、无段落感的拇指滚轮、把一格分成几段上报的滚轮。数值越小越快。按整格上报的滚轮无论此值如何，都是一格一步。
 settings-controls-zoom-rate = 缩放速率
 settings-controls-click-tune-rounding = 点击调谐取整
+settings-controls-click-tune-rounding-cw = 点击调谐取整（CW）
 settings-controls-invert-wheel-direction = 反转滚轮方向
 settings-controls-left-drag-tunes-well-pans = 左键拖动同时调谐和平移
 settings-controls-off-makes-left-drag-pan = 关闭后，左键拖动仅平移视图，与右键拖动相同。
 settings-controls-scroll-digit-frequency-readout-tune = 滚动频率读数上的数字即可调谐
+settings-controls-side-wheel-fine = 侧滚轮以十分之一步长调谐
+settings-controls-side-wheel-fine-hover = 在频谱图上横向滚动（拇指滚轮、倾斜滚轮、双指在触控板上横扫）每次调谐十分之一个调谐步长，与滚轮本身的设置无关。
 settings-controls-both-wheel-actions-are-tune = 两种滚轮操作都是调谐——此时已没有缩放的方式。
 settings-controls-restore-mouse-defaults = 恢复鼠标默认值
 settings-controls-mouse-buttons = 鼠标按键
@@ -821,8 +829,6 @@ settings-relay-line = 线路
 settings-relay-transmitting = 发射时为
 settings-relay-high-line = 高电平
 settings-relay-most-opto-isolated-interfaces-pull = 大多数光隔离接口会在电台按键时把线路拉低，因此通常应关闭此项
-settings-relay-belongs-radio = 所属电台
-settings-relay-which-radio-tab-sensed-transceiver = 被检测的收发信机属于哪个电台选项卡。在只有一台电台的站点上，此项为 1，且不影响任何内容。
 settings-relay-needs-serial-port-handshake-lines = 需要串口——握手线路位于其上。
 settings-relay-wiring-only-fail-safe-survives = 只有接线才是能够在本程序失效后仍然有效的故障保护。
 settings-relay-choose-tx-closes-so-de = 选择“发射时闭合”，使得*失电*的触点恰是你所需的状态：当板卡被拔掉、计算机关机或 sdroxide 未运行时。若接线使失电即接地，则继电器失效时接收机会失聪——令人烦恼，但安全。若接线方式相反，继电器失效加上一次发射，前端就会损坏。若其后接的是真正的功放，请选择前一种。
@@ -1039,6 +1045,7 @@ settings-profiles-delete = 删除“{ $name }”
 
 settings-relay-not-usable = 尚不可用：{ $why }
 settings-relay-receiving = 接收中
+settings-relay-owned-by-this-radio = 已分配给此电台
 settings-relay-rx-tx-words = { $rx } / 发射 { $tx }
 
 ## 设置窗口，服务器：带数值填充的消息
@@ -1851,8 +1858,6 @@ settings-radio-both-tuners-running-api-fixes = 当两个调谐器都运行时，
 settings-radio-rates-below-2-msps-run = 低于 2 Msps 的速率会让 ADC 以 2 Msps 运行，并在服务中进行抽取。在“应用”后生效。
 settings-radio-reduced-adc-resolution = {"  "}（降低的 ADC 分辨率）
 topbar-sdrplay-if-hint = 单调谐器以低中频 (1.620 MHz) 代替零中频运行：中心无直流尖峰、本振泄漏和镜像。2 Msps 以下默认开启；更高速率以零中频运行，在此点击将切换为低中频 2 Msps。切换会重新打开电台。
-topbar-sdrplay-if-low-hint = 低中频 (1.620 MHz)：中心无直流尖峰、本振泄漏和镜像。点击：零中频，用于 2 Msps 以上。
-topbar-sdrplay-if-zero-hint = 零中频：中心的直流尖峰、本振泄漏和镜像看起来像信号。将带宽降到 2 Msps 以使用低中频、避免这些伪影：点击。
 topbar-sdrplay-if-dual = 双调谐器运行的 RSPduo 本来就是低中频
 settings-radio-if-bandwidth = 中频带宽
 settings-radio-low-if = 低中频
@@ -1867,6 +1872,8 @@ settings-radio-lets-if-gain-reduction-go = 允许中频增益衰减低于 20 dB�
 settings-radio-allow-if-gain-reduction-below = 允许中频增益衰减低于 20 dB
 settings-radio-front-end-attenuation-steps-0 = 分步的前端衰减：0 为最大增益，每向上一步就多切入一级衰减。某些频段的步进较少——驱动程序会将其钳位，并保留你的选择，供你调回时使用；此处的滑轨止于电台所在频段所能接受的最大值。在另一个频段上做出的更高选择会被保留，并仍显示在其旁边。立即生效。
 settings-radio-t-0-max-gain = 0 = 最大增益
+settings-radio-sdrplay-auto-lna = 自动 LNA
+settings-radio-sdrplay-auto-lna-hover = 让接收机自行选择 LNA 档位。转换器过载或中频 AGC 调到尽头时增加衰减，条件允许时再减回去。上面的 LNA 档位成为它可以使用的最大增益。与点击主窗口的 LNA 标签是同一个开关。立即生效。
 settings-radio-reference-error-parts-per-million-2 = 参考误差，单位为百万分之一，由设备自身应用。立即生效。
 settings-radio-radio-s-tuner = 此电台的调谐器
 settings-radio-tuner = 调谐器
@@ -1933,6 +1940,10 @@ settings-radio-socket = 其插座
 settings-radio-same-first = 与第一个相同
 settings-radio-gain-2 = 其增益
 settings-radio-set-low-coupled-sample-your = 请将此项设为低。你自己发射机的耦合采样是一个强信号，而被驱动至压缩的反馈通道会错误地测量功放曲线——它会让校正学习到它自己的失真。请从最低处开始，并使用耦合器的衰减器。
+settings-radio-pluto-rx2 = 第二接收链 (RX2)
+settings-radio-pluto-rx2-intro = 在 2R2T 板（Pluto+、刷 2R2T 固件的 PlutoSky R2）上，本电台可以独占 RX2：作为第二天线，或作为 PureSignal 所需的本机发射取样。RX2 与 RX1 共用本振和时钟，因此在同一时刻接收同一频段，并以固定增益、关闭 AGC 运行。在此使用期间，它不能用于第二个电台标签页。更改用途在点击“应用”后生效。
+settings-radio-pluto-rx2-gain = RX2 增益
+settings-radio-pluto-ps-needs-full-duplex = PureSignal 需要打开全双工并关闭 PTT 引脚：只有在发射期间接收持续运行时才能听到耦合器信号。
 settings-radio-set-so-both-aerials-show = 设置为使两根天线显示大致相同的底噪。整个系统都依赖于此调整：合并时会按各分支的噪声为其加权；若第二个通道被驱动至压缩，就会给滤波器一份失真的干扰副本——而失真的副本无法从未失真的副本中减去。
 settings-radio-table-steps-2 = 表格步数
 settings-radio-how-finely-correction-follows-amplifier = 校正对功放曲线的跟随精细程度。步数越多越能追踪更陡的拐点，但每一步都必须从落入其中的采样中学习——而语音幅度直方图的顶端很稀疏。对于 HF 功放实际具有的平滑曲线，三十二步已足够。更改它会重新开始校正。
@@ -2011,8 +2022,8 @@ topbar-logbook-spots-awards-memories-scanner = 日志、信号、奖项、记忆
 topbar-system = 系统
 topbar-linked = 已连接
 topbar-not-linked = 未连接
-topbar-bar-trace = 条形 / 轨迹
-topbar-needle-bar-trace = 指针 / 条形 / 轨迹
+topbar-bar-trace = 条形 / LED / 轨迹
+topbar-needle-bar-trace = 指针 / 条形 / LED / 轨迹
 topbar-swap-vfos = 交换 VFO
 topbar-copy-b = 将 A 复制到 B
 topbar-clip = 剪贴板：左键复制／右键清空
@@ -2054,6 +2065,9 @@ topbar-counted-steps-not-decibels-what =
 
     按步进计数，而非分贝：每一步的价值是接收机自己的事情，在 SDRplay 上它还取决于频段。数值越大，增益仍然越大。
 topbar-gain = 增益
+topbar-sdrplay-auto-lna-hint =
+    点击 LNA 切换自动：接收机自行选择 LNA 档位
+    亮起 = 开启；此时滑块设定可使用的最大增益
 topbar-plutosdr-s-own-agc-setting =
     {""}
 
@@ -2149,10 +2163,6 @@ topbar-radio-s-own-power-switch =
     要让“开”的指令能够生效，电台的控制端在关闭期间必须保持唤醒：即局域网上的“网络控制”，或在前面板关机、但仍由市电供电的机器上的 CI-V 端口。
 topbar-switch-radio = 开启电台
 topbar-switch-radio-off-audio-meters = 关闭电台。音频和表头随之停止。
-topbar-what-second-aerial-click-swap =
-    第二根天线的用途——点击即可切换。
-
-    “消除”会在增益、相位和延迟上将其从第一根天线中减去，使本地噪声源在两者上都对齐：这是降噪移相器的 DSP 形式。“合并”则以相互增强的相位把两者相加，并按各自的接收质量加权——即分集接收，用于填补衰落。
 topbar-hold = 保持
 topbar-stop-filter-moving-reach-moment = 让滤波器停止移动。一旦出现零点就应使用它：若滤波器持续自适应，它会重新对准变得最响的任何东西，而在安静的频段上，那往往就是你正在收听的电台。
 topbar-restart = 重新开始
@@ -2250,9 +2260,6 @@ topbar-memory-channels = 记忆信道
 topbar-scanner-stopped-signal = 扫描器——停在一个信号上
 topbar-scanner-running = 扫描器——运行中
 topbar-scan-memory-channels-frequency-range = 扫描记忆信道或频率范围
-topbar-hfdl-ground-network-decode-log = HFDL 地面网络——解码日志和飞机地图，位于瀑布图下方。在面板内使用 LISTEN 开启解码器。
-topbar-hfdl-ground-network-decoding-now = HFDL 地面网络——正在解码。请打开面板。
-topbar-hfdl-ground-network-aircraft-shortwave = HFDL 地面网络——飞机短波数据链，一次收听一个信道
 topbar-grid-tracker-worked-maidenhead-squares = 网格追踪器——地图上已通联的梅登海德方格，以及已听到的内容
 topbar-amplifier-set-up-hardrock-under = 功放——请在“设置 → 功放”下设置 Hardrock
 topbar-settings-device-gains-antennas-audio = 设置——设备增益、天线、音频设备
@@ -2264,6 +2271,20 @@ topbar-recent = 最近
 topbar-recent-empty =
     在一处停留 3 秒后记录
 topbar-mode = 模式
+topbar-recent-more = 另外 { $n } 个
+topbar-recent-less = 收起
+topbar-mode-tab-voice = 语音
+topbar-mode-tab-broadcast = 广播
+topbar-mode-tab-keyboard = 键盘
+topbar-mode-tab-weak = 弱信号
+topbar-mode-tab-utility = 业务
+topbar-mode-legend-tx = 可发射
+topbar-mode-legend-rx = 仅接收
+topbar-digi-image = 图像
+topbar-digi-data = 数据
+topbar-digi-aviation = 航空
+topbar-digi-sea = 海事
+topbar-digi-probes = 探空
 
 ## 顶部栏：系统框中的窗口标签。
 
@@ -2277,7 +2298,6 @@ topbar-chip-public-sdr = 公共 SDR
 topbar-chip-mail = 邮件
 topbar-chip-mem = 记忆
 topbar-chip-scan = 扫描
-topbar-chip-hfdl = HFDL
 topbar-chip-grid = 网格
 topbar-chip-amp = 功放
 topbar-chip-settings = ⚙ 设置
@@ -4714,6 +4734,8 @@ speech-browser-client-cannot-speak-yet = 浏览器客户端尚无法发声
 ## 频率显示（src/widgets/freq_display.rs）
 
 freqdisplay-double-click-type-frequency = 双击以输入频率
+freqdisplay-right-click-sets-step = 右键单击，以此位为调谐步进
+freqdisplay-shift-right-click-zeros = Shift + 右键单击或中键单击，将此位及其右侧各位清零
 freqdisplay-tap-type-frequency = 点按以输入频率
 
 ## 太阳系状态（src/solar3d/state.rs）
@@ -5974,9 +5996,6 @@ textmodem-psk-coded-hint =
            *[other] 个载波
         }，{ $code }，带宽 { $bw } Hz
 
-topbar-sk-filter-after-nr-hint = SK 位于 RNN/DFNR 之后——因而也在 AGC 之后：滤波器削去的电平不会恢复（见旁边的提升）；关闭：位于恢复电平的 AGC 之前
-topbar-sk-filter-boost-hint = SK 滤波后的提升 0–18 dB（5 dB），在满刻度以下软限幅：NR 之后没有任何环节恢复滤波器削去的电平
-topbar-sk-filter-boost-before-nr = NR 之前由 AGC 恢复电平；提升仅在 NR 之后生效
 
 ## hfdl：地面站（src/app/hfdl.rs）
 
@@ -6078,3 +6097,19 @@ hfdl-feed-sbs-lan-hint = 关闭：只有本机上的程序可以连接。开启�
 hfdl-feed-sbs-status = { $clients ->
        *[other] 已连接 { $clients } 个客户端 · 已发送 { $n } 个位置
     }
+
+backend-perseus = Microtelecom Perseus (USB)
+
+settings-radio-no-perseus-found-press = 未找到 Perseus 接收机 — 请重新扫描
+
+settings-radio-settled-at-open = 打开时确定：接收机会为此速率重新编程 FPGA，更改后需要重新打开电台
+
+settings-radio-preselector = 预选器
+
+settings-radio-preselector-hover = 接收机的预选器滤波器。仅在 1.5 MHz 以上可用；以下时电台会自动断开，否则接入会去掉信号而不是波段。
+
+settings-radio-perseus-below-1-5-mhz = 仅接收。1.5 MHz 以下预选器会自动断开：在那一频段接入它会去掉信号，而不是广播波段。
+
+settings-radio-dither-hover = ADC 的硬件抖动：加入一点噪声，使最低位保持线性。安静的波段关闭，更干净的测量开启。
+
+settings-radio-preamp-hover = ADC 的前置放大器——接收机的第二级增益，约 10 dB。除非安静的波段需要，否则关闭：它会随信号一起抬高噪声底。

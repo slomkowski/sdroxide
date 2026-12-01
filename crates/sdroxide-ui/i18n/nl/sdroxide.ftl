@@ -86,6 +86,9 @@ settings-ui-tuning-snap = Eerste druk springt naar de stap
 settings-ui-smoothing = Uitvloeiing van de waterval
 settings-ui-smoothing-interpolate = Interpoleren
     .hint = Mengt elke schermpixel met de bins en rijen eromheen, zodat een signaal er doorlopend uitziet waar het beeld breder is dan de transformatie. Zet het uit voor een rechthoekige waterval — één blok per bin, één per rij — wat nodig is om de vorm van een signaal van het beeld af te lezen: een geïnterpoleerd signaal is niet te onderscheiden van een werkelijk breder signaal. Een grotere FFT (de FFT-chip) is de andere helft daarvan.
+settings-ui-waterfall-time-labels = Watervaltijden
+settings-ui-waterfall-time-labels-show = UTC-labels langs de linkerkant
+    .hint = Zet de UTC-tijd naast de tijdlijnen van de waterval. Uit houdt de vage lijnen, die de ronde tijden blijven markeren, en laat de labels weg.
 settings-ui-clock = Klok
 settings-ui-clock-show = UTC + lokaal op de panadapter
     .hint = Een klok rechtsboven op de panadapter, in UTC en in je eigen tijd.
@@ -564,12 +567,17 @@ settings-controls-panadapter-mouse = Muis op het panadapter
 settings-controls-wheel = Wiel
 settings-controls-wheel-shift = Wiel + Shift
 settings-controls-tune-step = Afstemstap
+settings-controls-points-per-step = Vloeiend scrollen per stap
+settings-controls-points-per-step-hover = Hoeveel vloeiend scrollen één stap is, in punten: een trackpad, een vrijlopend duimwiel, een wiel dat een klik in stukjes meldt. Kleiner is sneller. Een wiel dat hele klikken meldt, doet één stap per klik, wat hier ook staat.
 settings-controls-zoom-rate = Zoomsnelheid
 settings-controls-click-tune-rounding = Afronding bij afstemmen met klikken
+settings-controls-click-tune-rounding-cw = Afronding bij afstemmen met klikken (CW)
 settings-controls-invert-wheel-direction = Richting van het wiel omkeren
 settings-controls-left-drag-tunes-well-pans = Links slepen stemt af én verschuift
 settings-controls-off-makes-left-drag-pan = Uit maakt links slepen een verschuiving van het beeld, net als rechts slepen.
 settings-controls-scroll-digit-frequency-readout-tune = Scroll een cijfer op de frequentieaflezing om het af te stemmen
+settings-controls-side-wheel-fine = Zijwiel stemt af in tienden van de stap
+settings-controls-side-wheel-fine-hover = Zijwaarts scrollen boven de panadapter — een duimwiel, een kantelwiel, twee vingers dwars over een trackpad — stemt telkens een tiende van de afstemstap af, wat het wiel zelf ook doet.
 settings-controls-both-wheel-actions-are-tune = Beide wielacties zijn Afstemmen — er is dan geen manier meer om te zoomen.
 settings-controls-restore-mouse-defaults = Standaardwaarden van de muis herstellen
 settings-controls-mouse-buttons = Muisknoppen
@@ -826,8 +834,6 @@ settings-relay-line = Lijn
 settings-relay-transmitting = Zenden is
 settings-relay-high-line = een hoge lijn
 settings-relay-most-opto-isolated-interfaces-pull = De meeste opto-geïsoleerde interfaces trekken de lijn omlaag wanneer de radio zendt, dus dit staat meestal uit
-settings-relay-belongs-radio = Hoort bij radio
-settings-relay-which-radio-tab-sensed-transceiver = Op welk radiotabblad de waargenomen transceiver zit. Op een station met één radio is dit 1 en hangt er niets van af.
 settings-relay-needs-serial-port-handshake-lines = Vereist een seriële poort — de handshake-lijnen zitten daarop.
 settings-relay-wiring-only-fail-safe-survives = Alleen de bedrading is een veiligheid die dit programma overleeft.
 settings-relay-choose-tx-closes-so-de = Kies “Zenden sluit” zodat het *niet-bekrachtigde* contact de toestand is die je wilt wanneer de kaart losgekoppeld is, de computer uit staat of sdroxide niet draait. Zo bedraad dat niet-bekrachtigd betekent: geaard, laat een dode relais de SDR doof — vervelend, maar veilig. Andersom bedraad, geeft een dode relais plus één zending een dode front-end. Met een echte versterker erachter kies je de eerste.
@@ -1044,6 +1050,7 @@ settings-profiles-delete = “{ $name }” verwijderen
 
 settings-relay-not-usable = Nog niet bruikbaar: { $why }
 settings-relay-receiving = ontvangen
+settings-relay-owned-by-this-radio = toegewezen aan deze radio
 settings-relay-rx-tx-words = { $rx } / TX { $tx }
 
 ## Settings window, Servers: messages with values
@@ -1874,8 +1881,6 @@ settings-radio-both-tuners-running-api-fixes = Met beide tuners in bedrijf zet d
 settings-radio-rates-below-2-msps-run = Snelheden onder 2 Msps draaien de ADC op 2 Msps en decimeren in de service. Werkt bij Toepassen.
 settings-radio-reduced-adc-resolution = {"  "}(verlaagde ADC-resolutie)
 topbar-sdrplay-if-hint = Eén tuner op lage MF (1,620 MHz) in plaats van nul-MF: geen DC-piek, LO-lek of spiegel in het midden. Standaard aan tot 2 Msps; een bredere snelheid draait op nul-MF, een klik daar gaat naar 2 Msps op lage MF. Omschakelen opent de radio opnieuw.
-topbar-sdrplay-if-low-hint = Lage MF (1,620 MHz): geen DC-piek, LO-lek of spiegel in het midden. Klik: nul-MF, voor meer dan 2 Msps.
-topbar-sdrplay-if-zero-hint = Nul-MF: DC-piek, LO-lek en spiegel in het midden lijken signalen. Verlaag de bandbreedte naar 2 Msps om lage MF zonder deze artefacten te gebruiken: klik.
 topbar-sdrplay-if-dual = Een RSPduo met beide tuners draait al op lage MF
 settings-radio-if-bandwidth = IF-bandbreedte
 settings-radio-low-if = Lage MF
@@ -1890,6 +1895,8 @@ settings-radio-lets-if-gain-reduction-go = Laat de IF-gainreductie onder 20 dB g
 settings-radio-allow-if-gain-reduction-below = IF-gainreductie onder 20 dB toestaan
 settings-radio-front-end-attenuation-steps-0 = Front-endverzwakking in stappen: 0 is maximale gain, elke stap omhoog schakelt meer verzwakking in. Sommige banden hebben minder stappen — de driver begrenst en houdt je keuze vast voor wanneer je weer terugstemt, en de schaal hier eindigt bij wat de band waarop de radio staat aankan. Een hogere keuze op een andere band blijft bewaard en wordt er naast getoond. Werkt meteen.
 settings-radio-t-0-max-gain = 0 = maximale gain
+settings-radio-sdrplay-auto-lna = Automatische LNA
+settings-radio-sdrplay-auto-lna-hover = Laat de ontvanger zelf zijn LNA-stand kiezen. Hij schakelt demping bij zolang de omzetter overstuurd is of de MF-AGC aan zijn grens zit, en haalt die weer weg zodra het kan. De LNA-stand hierboven wordt de hoogste versterking die hij mag gebruiken. Hetzelfde als een klik op het label LNA in het hoofdvenster. Werkt direct.
 settings-radio-reference-error-parts-per-million-2 = Referentiefout in delen per miljoen, toegepast door het apparaat zelf. Werkt meteen.
 settings-radio-radio-s-tuner = De tuner van deze radio
 settings-radio-tuner = Tuner
@@ -1956,6 +1963,10 @@ settings-radio-socket = Zijn aansluiting
 settings-radio-same-first = Hetzelfde als de eerste
 settings-radio-gain-2 = Zijn gain
 settings-radio-set-low-coupled-sample-your = Zet dit LAAG. Het gekoppelde monster van je eigen zender is een sterk signaal, en een terugkoppelketen die in compressie gedreven wordt, meet de curve van de versterker verkeerd — het leert de correctie zijn eigen vervorming. Begin onderaan en gebruik de verzwakker van de koppeler.
+settings-radio-pluto-rx2 = Tweede ontvangstketen (RX2)
+settings-radio-pluto-rx2-intro = Op een 2R2T-bord (Pluto+, PlutoSky R2 met 2R2T-firmware) kan deze radio RX2 voor zichzelf houden: als tweede antenne, of als monster van je eigen zender voor PureSignal. RX2 deelt oscillator en klok met RX1, hoort dus hetzelfde stuk op hetzelfde moment, en draait met vaste versterking en de AGC uit. Zolang het hier gebruikt wordt, is het niet vrij voor een tweede radiotabblad. Een ander gebruik gaat in bij Toepassen.
+settings-radio-pluto-rx2-gain = RX2-versterking
+settings-radio-pluto-ps-needs-full-duplex = PureSignal heeft Volledig duplex aan en de PTT-pinnen uit nodig: de koppelaar is alleen te horen zolang de ontvangst tijdens het zenden doorloopt.
 settings-radio-set-so-both-aerials-show = Zet zo dat beide antennes ongeveer dezelfde ruisvloer tonen. Dit is de afstelling waar het hele ding op rust: combineren weegt de twee takken naar hun ruis, en een tweede keten die in compressie gedreven wordt, geeft het filter een vervormde kopie van de storing — die je niet van een niet-vervormde kan aftrekken.
 settings-radio-table-steps-2 = Tabelstappen
 settings-radio-how-finely-correction-follows-amplifier = Hoe fijn de correctie de curve van de versterker volgt. Meer stappen volgen een scherpere knik, maar elk moet geleerd worden uit de samples die erin vielen — en de top van een histogram van spraakamplitude is dun. Tweeëndertig is genoeg voor de gladde curve die een HF-versterker werkelijk heeft. De waarde wijzigen start de correctie opnieuw.
@@ -2034,8 +2045,8 @@ topbar-logbook-spots-awards-memories-scanner = Logboek, spots, prijzen, geheugen
 topbar-system = SYSTEEM
 topbar-linked = Gekoppeld
 topbar-not-linked = Niet gekoppeld
-topbar-bar-trace = staaf / spoor
-topbar-needle-bar-trace = naald / staaf / spoor
+topbar-bar-trace = staaf / LED's / spoor
+topbar-needle-bar-trace = naald / staaf / LED's / spoor
 topbar-swap-vfos = VFO's wisselen
 topbar-copy-b = A naar B kopiëren
 topbar-clip = Klembord: links vullen / rechts legen
@@ -2077,6 +2088,9 @@ topbar-counted-steps-not-decibels-what =
 
     Geteld in stappen, niet in decibel: wat één stap waard is, is de eigen zaak van de ontvanger, en op een SDRplay hangt het ook van de band af. Rechts is nog steeds meer gain.
 topbar-gain = Gain
+topbar-sdrplay-auto-lna-hint =
+    Klik op LNA voor automatisch: de ontvanger kiest zelf de LNA-stand
+    Verlicht = aan; de regelaar bepaalt dan de hoogste versterking die hij mag gebruiken
 topbar-plutosdr-s-own-agc-setting =
     {""}
 
@@ -2172,10 +2186,6 @@ topbar-radio-s-own-power-switch =
     Om AAN iets te laten bereiken, moet het besturingseinde van de radio wakker blijven terwijl hij uit staat: Network Control over het LAN, of een CI-V-poort die nog op het lichtnet zit bij een toestel dat aan de voorkant uitgezet is.
 topbar-switch-radio = De radio inschakelen
 topbar-switch-radio-off-audio-meters = De radio uitschakelen. De audio en de meters stoppen ermee.
-topbar-what-second-aerial-click-swap =
-    Waar de tweede antenne voor is — klik om te wisselen.
-
-    ANNULEREN trekt die van de eerste af, met de gain, fase en vertraging die een lokale ruisbron op beide gelijk laten lopen: de DSP-vorm van een ruisonderdrukkende phaser. COMBINEREN telt de twee op in de fase die versterkt, gewogen naar hoe goed elk hoort — diversiteitsontvangst, die vervagingen opvult.
 topbar-hold = VASTHOUDEN
 topbar-stop-filter-moving-reach-moment = Laat het filter stoppen met bewegen. Grijp hiernaar het moment dat een nul verschijnt: een filter dat blijft aanpassen, richt zich opnieuw op wat het luidst wordt, en op een rustige band is dat het station waarnaar je luistert.
 topbar-restart = OPNIEUW
@@ -2273,9 +2283,6 @@ topbar-memory-channels = Geheugenkanalen
 topbar-scanner-stopped-signal = Scanner — gestopt op een signaal
 topbar-scanner-running = Scanner — draait
 topbar-scan-memory-channels-frequency-range = Geheugenkanalen of een frequentiebereik scannen
-topbar-hfdl-ground-network-decode-log = HFDL-grondnetwerk — het decodeerlogboek en de vliegtuigkaart, onder de waterval. Zet de decoder aan met LUISTEREN in het paneel.
-topbar-hfdl-ground-network-decoding-now = HFDL-grondnetwerk — decodeert nu. Open het paneel.
-topbar-hfdl-ground-network-aircraft-shortwave = HFDL-grondnetwerk — de kortegolf-datalink voor vliegtuigen, één luisterkanaal tegelijk
 topbar-grid-tracker-worked-maidenhead-squares = Locatievak-tracker — gewerkte Maidenhead-vakken op een kaart, met wat er gehoord wordt
 topbar-amplifier-set-up-hardrock-under = Versterker — stel een Hardrock in onder Instellingen → Versterker
 topbar-settings-device-gains-antennas-audio = Instellingen — gains van apparaten, antennes, audioapparaten
@@ -2287,6 +2294,20 @@ topbar-recent = RECENT
 topbar-recent-empty =
     Vult na 3 s op een plek
 topbar-mode = MODUS
+topbar-recent-more = { $n } MEER
+topbar-recent-less = MINDER
+topbar-mode-tab-voice = Spraak
+topbar-mode-tab-broadcast = Omroep
+topbar-mode-tab-keyboard = Toetsenbord
+topbar-mode-tab-weak = Zwakke signalen
+topbar-mode-tab-utility = Diensten
+topbar-mode-legend-tx = zendt
+topbar-mode-legend-rx = alleen ontvangst
+topbar-digi-image = Beeld
+topbar-digi-data = Data
+topbar-digi-aviation = Luchtvaart
+topbar-digi-sea = Zee
+topbar-digi-probes = Sondes
 
 ## Top bar: the System box's window chips.
 
@@ -2300,7 +2321,6 @@ topbar-chip-public-sdr = PUBLIEKE SDR
 topbar-chip-mail = MAIL
 topbar-chip-mem = GEH
 topbar-chip-scan = SCAN
-topbar-chip-hfdl = HFDL
 topbar-chip-grid = GRID
 topbar-chip-amp = VERSTERKER
 topbar-chip-settings = ⚙ INSTELLINGEN
@@ -4744,6 +4764,8 @@ speech-browser-client-cannot-speak-yet = de browserclient kan nog niet spreken
 ## freqdisplay (src/widgets/freq_display.rs)
 
 freqdisplay-double-click-type-frequency = Dubbelklik om een frequentie te typen
+freqdisplay-right-click-sets-step = Rechtsklik om in stappen van dit cijfer af te stemmen
+freqdisplay-shift-right-click-zeros = Shift + rechtsklik of middelklik om dit cijfer en alles rechts ervan op nul te zetten
 freqdisplay-tap-type-frequency = Tik om een frequentie te typen
 
 ## solarstate (src/solar3d/state.rs)
@@ -6040,9 +6062,6 @@ textmodem-psk-coded-hint =
            *[other] draaggolven
         }, { $code }, { $bw } Hz breed
 
-topbar-sk-filter-after-nr-hint = SK achter RNN/DFNR — en dus achter de AGC: wat het filter wegneemt blijft weg (zie de boost ernaast); uit: vóór de AGC, die het niveau herstelt
-topbar-sk-filter-boost-hint = Versterking na het SK-filter, 0–18 dB (5 dB), zacht begrensd onder volle schaal: achter NR herstelt niets het niveau dat het filter wegneemt
-topbar-sk-filter-boost-before-nr = Vóór NR herstelt de AGC het niveau; de boost werkt alleen achter NR
 
 ## hfdl: ground stations (src/app/hfdl.rs)
 
@@ -6145,3 +6164,19 @@ hfdl-feed-sbs-status = { $clients ->
         [one] { $clients } client verbonden
        *[other] { $clients } clients verbonden
     } · { $n } posities verzonden
+
+backend-perseus = Microtelecom Perseus (USB)
+
+settings-radio-no-perseus-found-press = Geen Perseus-ontvanger gevonden — zoek opnieuw
+
+settings-radio-settled-at-open = vast bij openen: de ontvanger herprogrammeert zijn FPGA voor deze snelheid, dus wijzigen heropent de radio
+
+settings-radio-preselector = Voorfilter
+
+settings-radio-preselector-hover = Het voorfilter van de ontvanger. Alleen bruikbaar boven 1,5 MHz; daaronder schakelt de radio het uit, waar het in circuit het signaal zou wegnemen in plaats van de band.
+
+settings-radio-perseus-below-1-5-mhz = Alleen ontvangst. Onder 1,5 MHz wordt het voorfilter automatisch uitgeschakeld: daar neemt het in circuit het signaal weg in plaats van de omroepband.
+
+settings-radio-dither-hover = Hardware-dithering in de ADC: een beetje ruis erbij zodat de laagste bits lineair blijven. Uit voor een stille band, aan voor een schonere meting.
+
+settings-radio-preamp-hover = De voorversterker van de ADC — de tweede versterkertrap van de ontvanger, ongeveer 10 dB. Uit tenzij een stille band hem nodig heeft: hij tilt de ruisvloer mee met het signaal.

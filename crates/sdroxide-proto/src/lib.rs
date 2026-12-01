@@ -1766,13 +1766,68 @@ use sdroxide_types::{
 /// `TxState` rides whole inside `RadioState`, so a v211 peer reads the extra
 /// byte as the start of the next field and fails to decode every state.
 ///
-/// v222 (local qo100 build): a full-duplex PlutoSDR can mute the speakers
+/// v222: ADS-B reception share. `AdsbAircraft` gains `rx_share` (share of the
+/// expected position messages heard) at its tail, which changes every
+/// `AdsbStatus`.
+///
+/// v223: the PlutoSDR's second receive chain can serve the RX1 radio as a
+/// second aerial or as PureSignal feedback (issue #525). `PlutoConfig` gains
+/// `aux` (`PlutoAuxConfig`, the same block a LimeSDR's second chain uses) on
+/// its tail, and the radio configuration rides whole in both a command and an
+/// event, so a v222 peer reads the extra bytes as the start of the next field
+/// and fails to decode either.
+///
+/// v224: SDRplay automatic LNA. `SdrPlayConfig` gains `auto_lna` on its tail,
+/// which changes `ServerMsg::RadioConfig` and `Command::SetRadioConfig`.
+///
+/// v225: the Hermes-Lite 2's PA switch per band. `RadioState` gains
+/// `pa_enable` on its tail, which changes every state frame, and `Command`
+/// gains a trailing `SetPa`.
+///
+/// v226: the Microtelecom Perseus backend. [`sdroxide_types::Backend`],
+/// [`sdroxide_types::DeviceProbe`] and [`sdroxide_types::ProbeAnswer`] each
+/// gain a trailing `Perseus` variant, and [`sdroxide_types::RadioConfig`] gains
+/// a `perseus` block (`PerseusConfig`) on its tail, which changes
+/// `ServerMsg::RadioConfig` and `Command::SetRadioConfig`.
+///
+/// v227: HPSDR ATU diagnostics. `AtuState` gains `reg7_supported`,
+/// `reg7_status`, `reg7_fresh` and `command_error`, changing the serialized
+/// `RadioState` layout.
+///
+/// v228: SAM MRC+NR and MRC+MEM. `SamSideband` gains `MrcNr` and `MrcMem`,
+/// `RxState` gains `sam_mem_boost` (the pattern memory's Grad) at its tail and
+/// `Command` gains a trailing `SetSamMemBoost`; `RxState` rides whole inside
+/// `RadioState`, so a v227 peer fails to decode every state.
+///
+/// v229: panorama gain hold and FLAT. `ScannerConfig` gains `pano_hold_gain`
+/// and `pano_flatten` after `pano_pause_s`, which changes
+/// `Command::SetScannerConfig` and `ServerMsg::Scanner`.
+///
+/// v230: each radio chooses whether to follow its own PTT. `CatConfig` gains
+/// `external_ptt` (`ExternalPtt`) on its tail, and `TxState.external_ptt`
+/// reports the radio's own PTT independently of commanded PTT, so native and
+/// remote transmit indicators follow it. `TxState` rides `RadioState` whole and
+/// the radio configuration rides whole in a command and an event, so a v229
+/// peer reads the extra bytes out of step.
+///
+/// v231: Voice, a sixth NR engine (Inworld Voice Isolator, `sdroxide-voili`). `NrLevel` gains `VoiceLow`, `VoiceMed` and
+/// `VoiceHigh` (discriminants 16..18); every state frame carries a level, so a
+/// v230 peer fails to decode one that has Voice selected.
+///
+/// v232: the receive panadapter's floor follows the noise across zoom steps
+/// (#978). Nothing changes on the wire, but a receive frame's `db_floor` is now
+/// the floor it was drawn over, which differs from the one in `SpectrumConfig`
+/// by the resolution shift. A v231 client draws its dB axis from its own
+/// levels and fits against the moved floor, so it mislabels the axis and
+/// compounds the shift.
+///
+/// v233 (local qo100 build): a full-duplex PlutoSDR can mute the speakers
 /// through an over — [`sdroxide_types::PlutoConfig`] gains `mute_on_tx` after
 /// `full_duplex`; and `DigiConfig.hold_when_dx_busy`, appended, switches off
 /// the FT8/FT4 stand-down when the station we call is heard working someone
 /// else.
-pub const PROTO_VERSION: u16 = 222;
-const VERSION_BYTE: u8 = 0x12;
+pub const PROTO_VERSION: u16 = 233;
+const VERSION_BYTE: u8 = 0x13;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ProtoError {
@@ -2350,6 +2405,18 @@ pub fn decode<'a, T: Deserialize<'a>>(bytes: &'a [u8]) -> Result<T, ProtoError> 
 mod tests {
     use super::*;
     use sdroxide_types::ImageSlotInfo;
+
+    #[test]
+    fn external_ptt_status_roundtrips_independently_of_commanded_ptt() {
+        let mut state = RadioState::default();
+        state.tx.external_ptt = true;
+        let message = ServerMsg::State(state);
+        let decoded: ServerMsg = decode(&encode(&message).unwrap()).unwrap();
+        assert_eq!(decoded, message);
+        let ServerMsg::State(state) = decoded else { panic!("expected radio state") };
+        assert!(state.tx.ptt_on());
+        assert!(!state.tx.ptt);
+    }
 
     #[test]
     fn roundtrip_client_and_server_msgs() {
@@ -3375,6 +3442,7 @@ mod tests {
                 password: "pässwörd".into(),
                 ..IcomNetConfig::default()
             }))),
+            DeviceProbe::Perseus,
         ];
         for a in asks {
             let m = ClientMsg::Probe(a);
@@ -3391,6 +3459,7 @@ mod tests {
             ProbeAnswer::Test(TestKind::Pluto, Ok("AD9364, 70 MHz – 6 GHz".into())),
             ProbeAnswer::Test(TestKind::Tci, Err("connection refused".into())),
             ProbeAnswer::Unsupported,
+            ProbeAnswer::Perseus(vec![sdroxide_types::PerseusDevice { index: 0 }]),
         ];
         for a in answers {
             let m = ServerMsg::ProbeAnswer(Box::new(a));

@@ -91,6 +91,9 @@ settings-ui-tuning-snap = Первое нажатие выравнивает п�
 settings-ui-smoothing = Сглаживание водопада
 settings-ui-smoothing-interpolate = Интерполяция
     .hint = Смешивает каждый пиксель экрана с соседними бинами и строками, чтобы сигнал выглядел непрерывным там, где дисплей шире преобразования. Выключите для прямоугольного водопада — один блок на бин и на строку, — который нужен, чтобы читать форму сигнала по картинке: интерполированный сигнал не отличить от действительно более широкого. Вторая половина этого — больший FFT (микросхема FFT).
+settings-ui-waterfall-time-labels = Время на водопаде
+settings-ui-waterfall-time-labels-show = Метки UTC слева
+    .hint = Подписывает время UTC у линий времени водопада. Если выключено, остаются бледные линии, отмечающие круглое время, но без подписей.
 settings-ui-clock = Часы
 settings-ui-clock-show = UTC и местное время на панораме
     .hint = Настенные часы в правом верхнем углу панорамы, в UTC и в вашем поясе.
@@ -570,12 +573,17 @@ settings-controls-panadapter-mouse = Мышь на панораме
 settings-controls-wheel = Колесо
 settings-controls-wheel-shift = Колесо + Shift
 settings-controls-tune-step = Шаг настройки
+settings-controls-points-per-step = Плавная прокрутка на шаг
+settings-controls-points-per-step-hover = Сколько плавной прокрутки составляет один шаг, в пунктах: трекпад, боковое колесо без щелчков, колесо, сообщающее о щелчке по частям. Меньше — быстрее. Колесо, сообщающее о целых щелчках, даёт один шаг на щелчок при любом значении.
 settings-controls-zoom-rate = Скорость масштабирования
 settings-controls-click-tune-rounding = Округление при настройке кликом
+settings-controls-click-tune-rounding-cw = Округление при настройке кликом (CW)
 settings-controls-invert-wheel-direction = Инвертировать направление колеса
 settings-controls-left-drag-tunes-well-pans = Перетаскивание левой кнопкой настраивает, а не только двигает вид
 settings-controls-off-makes-left-drag-pan = Выкл. — перетаскивание левой кнопкой только двигает вид, как правой.
 settings-controls-scroll-digit-frequency-readout-tune = Прокрутить цифру на индикаторе частоты, чтобы настроить её
+settings-controls-side-wheel-fine = Боковое колесо настраивает десятыми долями шага
+settings-controls-side-wheel-fine-hover = Боковая прокрутка над панадаптером — боковое колесо, наклон колеса, два пальца поперёк трекпада — перестраивает на десятую часть шага настройки за раз, как бы ни было настроено само колесо.
 settings-controls-both-wheel-actions-are-tune = Оба действия колеса — настройка; масштабирования не остаётся.
 settings-controls-restore-mouse-defaults = Восстановить настройки мыши по умолчанию
 settings-controls-mouse-buttons = Кнопки мыши
@@ -826,8 +834,6 @@ settings-relay-line = Линия
 settings-relay-transmitting = Передача —
 settings-relay-high-line = высокий уровень на линии
 settings-relay-most-opto-isolated-interfaces-pull = Большинство интерфейсов с оптоизоляцией тянут линию вниз, когда аппарат включает передачу, поэтому обычно это выключено
-settings-relay-belongs-radio = Принадлежит радио
-settings-relay-which-radio-tab-sensed-transceiver = Какой вкладке радио принадлежит контролируемый трансивер. На станции с одним радио это 1, и ничто от этого не зависит.
 settings-relay-needs-serial-port-handshake-lines = Нужен последовательный порт — на нём находятся линии рукопожатия.
 settings-relay-wiring-only-fail-safe-survives = Монтаж — единственная защита при сбое, которая переживает эту программу.
 settings-relay-choose-tx-closes-so-de = Выбирайте «Замыкается при передаче», чтобы *обесточенный* контакт был нужным состоянием, когда плата отключена, компьютер выключен или sdroxide не запущен. При монтаже, где обесточенное означает заземлённое, мёртвое реле оставляет SDR глухим — неприятно, но безопасно. При монтаже наоборот мёртвое реле плюс одна передача — мёртвый фронтенд. С настоящим усилителем за ним выбирайте первое.
@@ -1044,6 +1050,7 @@ settings-profiles-delete = Удалить «{ $name }»
 
 settings-relay-not-usable = Пока не годится: { $why }
 settings-relay-receiving = приём
+settings-relay-owned-by-this-radio = закреплён за этим радио
 settings-relay-rx-tx-words = { $rx } / TX { $tx }
 
 ## Окно настроек, Серверы: сообщения со значениями
@@ -1879,8 +1886,6 @@ settings-radio-both-tuners-running-api-fixes = Когда работают об�
 settings-radio-rates-below-2-msps-run = Частоты ниже 2 Msps работают с АЦП на 2 Msps и децимируют в службе. Вступает в силу при «Применить».
 settings-radio-reduced-adc-resolution = {"  "}(сниженное разрешение АЦП)
 topbar-sdrplay-if-hint = Один тюнер на низкой ПЧ (1,620 МГц) вместо нулевой ПЧ: нет пика DC, утечки гетеродина и зеркала в центре. По умолчанию до 2 Msps; более широкая частота работает на нулевой ПЧ, щелчок там даёт 2 Msps на низкой ПЧ. Переключение переоткрывает радио.
-topbar-sdrplay-if-low-hint = Низкая ПЧ (1,620 МГц): нет пика DC, утечки гетеродина и зеркала в центре. Щелчок: нулевая ПЧ, для частот выше 2 Msps.
-topbar-sdrplay-if-zero-hint = Нулевая ПЧ: пик DC, утечка гетеродина и зеркало в центре выглядят как сигналы. Уменьшите полосу до 2 Msps для низкой ПЧ без этих артефактов: щелчок.
 topbar-sdrplay-if-dual = RSPduo с двумя тюнерами и так работает на низкой ПЧ
 settings-radio-if-bandwidth = Полоса ПЧ
 settings-radio-low-if = Низкая ПЧ
@@ -1895,6 +1900,8 @@ settings-radio-lets-if-gain-reduction-go = Позволяет ослаблени
 settings-radio-allow-if-gain-reduction-below = Разрешить ослабление ПЧ ниже 20 дБ
 settings-radio-front-end-attenuation-steps-0 = Ослабление фронтенда ступенями: 0 — максимальное усиление, каждая ступень вверх подключает больше ослабления. На некоторых диапазонах ступеней меньше — драйвер ограничивает и сохраняет ваш выбор до тех пор, пока вы не вернётесь настраиваться, а шкала здесь заканчивается там, где его примет диапазон, на котором стоит радио. Более высокий выбор, сделанный на другом диапазоне, сохраняется и по‑прежнему показывается рядом. Применяется сразу.
 settings-radio-t-0-max-gain = 0 = максимальное усиление
+settings-radio-sdrplay-auto-lna = Автоматический МШУ
+settings-radio-sdrplay-auto-lna-hover = Приёмник сам выбирает ступень МШУ. Он добавляет ослабление, пока преобразователь перегружен или АРУ ПЧ дошла до предела, и убирает его, когда это возможно. Ступень МШУ выше становится наибольшим усилением, которое он может использовать. Это то же, что клик по надписи LNA в главном окне. Применяется сразу.
 settings-radio-reference-error-parts-per-million-2 = Погрешность опорного генератора в миллионных долях, применяется самим устройством. Применяется сразу.
 settings-radio-radio-s-tuner = Тюнер этого радио
 settings-radio-tuner = Тюнер
@@ -1961,6 +1968,10 @@ settings-radio-socket = Её разъём
 settings-radio-same-first = То же, что первая
 settings-radio-gain-2 = Её усиление
 settings-radio-set-low-coupled-sample-your = Задайте НИЗКО. Связанный образец вашего собственного передатчика — сильный сигнал, а цепочка обратной связи, загнанная в компрессию, неверно измеряет кривую усилителя — она учит коррекцию собственным искажениям. Начните с низа и используйте аттенюатор ответвителя.
+settings-radio-pluto-rx2 = Второй приёмный тракт (RX2)
+settings-radio-pluto-rx2-intro = На плате 2R2T (Pluto+, PlutoSky R2 с прошивкой 2R2T) это радио может оставить RX2 себе: как вторую антенну или как отвод сигнала своего передатчика для PureSignal. RX2 использует тот же гетеродин и тактовый генератор, что и RX1, поэтому слышит тот же участок в тот же момент, и работает с фиксированным усилением при выключенной АРУ. Пока он используется здесь, он недоступен для второй вкладки радио. Смена назначения вступает в силу по кнопке «Применить».
+settings-radio-pluto-rx2-gain = Усиление RX2
+settings-radio-pluto-ps-needs-full-duplex = PureSignal требует включённого полного дуплекса и выключенных выводов PTT: ответвитель слышен, только пока приём продолжается во время передачи.
 settings-radio-set-so-both-aerials-show = Задайте так, чтобы обе антенны показывали примерно одинаковый шумовой пол. Это регулировка, на которой держится всё: сложение взвешивает обе ветви по их шуму, а вторая цепочка, загнанная в компрессию, отдаёт фильтру искажённую копию помехи — которую нельзя вычесть из неискажённой.
 settings-radio-table-steps-2 = Шаги таблицы
 settings-radio-how-finely-correction-follows-amplifier = Насколько точно коррекция следует за кривой усилителя. Больше шагов повторяют более резкое колено, но каждый нужно выучить по отсчётам, попавшим в него, — а верх гистограммы амплитуд речи тонкий. Тридцать два достаточно для плавной кривой, которая у ВЧ-усилителя действительно есть. Изменение начинает коррекцию заново.
@@ -2039,8 +2050,8 @@ topbar-logbook-spots-awards-memories-scanner = Журнал, споты, наг�
 topbar-system = СИСТЕМА
 topbar-linked = Связано
 topbar-not-linked = Не связано
-topbar-bar-trace = столбцы / след
-topbar-needle-bar-trace = стрелка / столбцы / след
+topbar-bar-trace = столбцы / светодиоды / след
+topbar-needle-bar-trace = стрелка / столбцы / светодиоды / след
 topbar-swap-vfos = Поменять VFO местами
 topbar-copy-b = Копировать A в B
 topbar-clip = Буфер: левый — заполнить / правый — очистить
@@ -2082,6 +2093,9 @@ topbar-counted-steps-not-decibels-what =
 
     Считается ступенями, а не децибелами: чему равна одна ступень, — дело самого приёмника, а на SDRplay это ещё зависит от диапазона. Правильно по‑прежнему больше усиления.
 topbar-gain = Усиление
+topbar-sdrplay-auto-lna-hint =
+    Клик по LNA — автоматика: приёмник сам выбирает ступень МШУ
+    Горит = включено; регулятор тогда задаёт наибольшее допустимое усиление
 topbar-plutosdr-s-own-agc-setting =
     {""}
 
@@ -2177,10 +2191,6 @@ topbar-radio-s-own-power-switch =
     Чтобы ВКЛ. до чего-то дотянулось, управляющая часть радио должна оставаться активной, пока оно выключено: Network Control по LAN или порт CI-V, всё ещё запитанный от сети у аппарата, выключенного кнопкой на передней панели.
 topbar-switch-radio = Включить радио
 topbar-switch-radio-off-audio-meters = Выключить радио. Вместе с ним останавливаются звук и измерители.
-topbar-what-second-aerial-click-swap =
-    Для чего вторая антенна — нажмите, чтобы поменять.
-
-    ПОДАВИТЬ вычитает её из первой с усилением, фазой и задержкой, при которых локальный источник шума совпадает на обеих: DSP-форма фазовращателя для подавления шума. СЛОЖИТЬ складывает их в фазе, которая усиливает, взвешенными по тому, насколько хорошо слышит каждая, — разнесённый приём, который заполняет замирания.
 topbar-hold = УДЕРЖАНИЕ
 topbar-stop-filter-moving-reach-moment = Остановить движение фильтра. Тянитесь к этому в тот же миг, как появляется провал: фильтр, оставленный адаптироваться, снова наведётся на то, что стало громче всего, а на тихом диапазоне это станция, которую вы слушаете.
 topbar-restart = ПЕРЕЗАПУСК
@@ -2278,9 +2288,6 @@ topbar-memory-channels = Ячейки памяти
 topbar-scanner-stopped-signal = Сканер — остановился на сигнале
 topbar-scanner-running = Сканер — работает
 topbar-scan-memory-channels-frequency-range = Сканировать ячейки памяти или диапазон частот
-topbar-hfdl-ground-network-decode-log = Наземная сеть HFDL — журнал декодирования и карта самолётов под водопадом. Включите декодер кнопкой LISTEN внутри панели.
-topbar-hfdl-ground-network-decoding-now = Наземная сеть HFDL — декодируется сейчас. Откройте панель.
-topbar-hfdl-ground-network-aircraft-shortwave = Наземная сеть HFDL — коротковолновый канал передачи данных самолётов, по одному канал прослушивания за раз
 topbar-grid-tracker-worked-maidenhead-squares = Трекер квадратов — отработанные квадраты Майденгеда на карте вместе с тем, что слышно
 topbar-amplifier-set-up-hardrock-under = Усилитель — настройте Hardrock в Настройки → Усилитель
 topbar-settings-device-gains-antennas-audio = Настройки — усиления устройств, антенны, аудиоустройства
@@ -2292,6 +2299,20 @@ topbar-recent = НЕДАВНИЕ
 topbar-recent-empty =
     Заполняется после 3 с на месте
 topbar-mode = РЕЖИМ
+topbar-recent-more = ЕЩЁ { $n }
+topbar-recent-less = МЕНЬШЕ
+topbar-mode-tab-voice = Голос
+topbar-mode-tab-broadcast = Вещание
+topbar-mode-tab-keyboard = Клавиатура
+topbar-mode-tab-weak = Слабый сигнал
+topbar-mode-tab-utility = Службы
+topbar-mode-legend-tx = передаёт
+topbar-mode-legend-rx = только приём
+topbar-digi-image = Изображение
+topbar-digi-data = Данные
+topbar-digi-aviation = Авиация
+topbar-digi-sea = Море
+topbar-digi-probes = Зонды
 
 ## Верхняя панель: чипы окон блока «Система».
 
@@ -2305,7 +2326,6 @@ topbar-chip-public-sdr = ПУБЛ. SDR
 topbar-chip-mail = ПОЧТА
 topbar-chip-mem = ПАМЯТЬ
 topbar-chip-scan = СКАН
-topbar-chip-hfdl = HFDL
 topbar-chip-grid = КВАДРАТЫ
 topbar-chip-amp = УСИЛ.
 topbar-chip-settings = ⚙ НАСТРОЙКИ
@@ -4749,6 +4769,8 @@ speech-browser-client-cannot-speak-yet = браузерный клиент по�
 ## Поле частоты (src/widgets/freq_display.rs)
 
 freqdisplay-double-click-type-frequency = Двойной клик, чтобы ввести частоту
+freqdisplay-right-click-sets-step = Правый клик — настраивать шагами этого разряда
+freqdisplay-shift-right-click-zeros = Shift + правый клик или средний клик — обнулить этот разряд и все справа от него
 freqdisplay-tap-type-frequency = Коснитесь, чтобы ввести частоту
 
 ## Состояние Солнечной системы (src/solar3d/state.rs)
@@ -6038,9 +6060,6 @@ textmodem-psk-coded-hint =
            *[other] несущей
         }, { $code }, ширина { $bw } Гц
 
-topbar-sk-filter-after-nr-hint = SK после RNN/DFNR — а значит после АРУ: что фильтр убрал, не возвращается (см. усиление рядом); выкл.: перед АРУ, которая восстанавливает уровень
-topbar-sk-filter-boost-hint = Усиление после SK-фильтра, 0–18 дБ (5 дБ), мягкое ограничение ниже полной шкалы: после NR уровень, убранный фильтром, никто не восстанавливает
-topbar-sk-filter-boost-before-nr = До NR уровень восстанавливает АРУ; усиление действует только после NR
 
 ## hfdl: наземные станции (src/app/hfdl.rs)
 
@@ -6145,3 +6164,19 @@ hfdl-feed-sbs-status = { $clients ->
         [many] { $clients } клиентов подключено
        *[other] { $clients } клиента подключено
     } · отправлено позиций: { $n }
+
+backend-perseus = Microtelecom Perseus (USB)
+
+settings-radio-no-perseus-found-press = Приёмник Perseus не найден — повторите поиск
+
+settings-radio-settled-at-open = задаётся при открытии: приёмник перепрошивает для этого свой FPGA, смена переоткрывает радио
+
+settings-radio-preselector = Преселектор
+
+settings-radio-preselector-hover = Преселектор приёмника. Пригоден только выше 1,5 МГц; ниже радио отключает его, иначе он убрал бы сигнал, а не диапазон.
+
+settings-radio-perseus-below-1-5-mhz = Только приём. Ниже 1,5 МГц преселектор отключается автоматически: там он убирает сигнал, а не вещательный диапазон.
+
+settings-radio-dither-hover = Аппаратный дизеринг АЦП: немного шума, чтобы младшие разряды оставались линейными. Выключен для тихого диапазона, включён для более чистого измерения.
+
+settings-radio-preamp-hover = Предусилитель АЦП — вторая ступень усиления приёмника, около 10 дБ. Выключен, если тихому диапазону он не нужен: он поднимает шумовой порог вместе с сигналом.

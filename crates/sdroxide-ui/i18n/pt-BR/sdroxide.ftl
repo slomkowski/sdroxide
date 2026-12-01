@@ -91,6 +91,9 @@ settings-ui-tuning-snap = O primeiro toque ajusta ao passo
 settings-ui-smoothing = Suavização da cascata
 settings-ui-smoothing-interpolate = Interpolar
     .hint = Mistura cada pixel da tela com as raias e linhas vizinhas, para que um sinal pareça contínuo quando a tela é mais larga que a transformada. Desligue para uma cascata retangular — um bloco por raia, um por linha —, que é o necessário para ler a forma de um sinal na imagem: um sinal interpolado não se distingue de um genuinamente mais largo. Uma FFT maior (o chip FFT) é a outra metade disso.
+settings-ui-waterfall-time-labels = Horários da cascata
+settings-ui-waterfall-time-labels-show = Rótulos UTC à esquerda
+    .hint = Escreve a hora UTC ao lado das linhas de tempo da cascata. Desligado, mantém as linhas discretas, que ainda marcam as horas cheias, e remove os rótulos.
 settings-ui-clock = Relógio
 settings-ui-clock-show = UTC + local no panadaptador
     .hint = Um relógio no canto superior direito do panadaptador, em UTC e na sua hora local.
@@ -569,12 +572,17 @@ settings-controls-panadapter-mouse = Mouse do panadaptador
 settings-controls-wheel = Roda
 settings-controls-wheel-shift = Roda + Shift
 settings-controls-tune-step = Passo de sintonia
+settings-controls-points-per-step = Rolagem suave por passo
+settings-controls-points-per-step-hover = Quanta rolagem suave vale um passo, em pontos: um trackpad, uma roda lateral livre, uma roda que informa um clique em partes. Menor é mais rápido. Uma roda que informa cliques inteiros dá um passo por clique, seja qual for este valor.
 settings-controls-zoom-rate = Velocidade do zoom
 settings-controls-click-tune-rounding = Arredondamento do clique para sintonizar
+settings-controls-click-tune-rounding-cw = Arredondamento do clique para sintonizar (CW)
 settings-controls-invert-wheel-direction = Inverter a direção da roda
 settings-controls-left-drag-tunes-well-pans = Arrastar com o botão esquerdo sintoniza além de deslocar
 settings-controls-off-makes-left-drag-pan = Desligado faz o arraste com o botão esquerdo apenas deslocar a visão, como o direito.
 settings-controls-scroll-digit-frequency-readout-tune = Rolar um dígito no visor de frequência para sintonizá-lo
+settings-controls-side-wheel-fine = A roda lateral sintoniza em décimos do passo
+settings-controls-side-wheel-fine-hover = A rolagem lateral sobre o panadapter — uma roda lateral, uma roda inclinável, dois dedos atravessando um trackpad — sintoniza um décimo do passo de sintonia por vez, seja qual for o ajuste da roda.
 settings-controls-both-wheel-actions-are-tune = As duas ações da roda são Sintonizar — não sobra nenhuma forma de dar zoom.
 settings-controls-restore-mouse-defaults = Restaurar padrões do mouse
 settings-controls-mouse-buttons = Botões do mouse
@@ -831,8 +839,6 @@ settings-relay-line = Linha
 settings-relay-transmitting = Transmitindo quando
 settings-relay-high-line = a linha está em nível alto
 settings-relay-most-opto-isolated-interfaces-pull = A maioria das interfaces optoisoladas puxa a linha para baixo quando o rádio aciona, então isto costuma ficar desligado
-settings-relay-belongs-radio = Pertence ao rádio
-settings-relay-which-radio-tab-sensed-transceiver = Em qual aba de rádio está o transceptor detectado. Em uma estação com um rádio, isto é 1 e nada depende disso.
 settings-relay-needs-serial-port-handshake-lines = Exige uma porta serial — as linhas de handshake estão nela.
 settings-relay-wiring-only-fail-safe-survives = A fiação é a única proteção de segurança que sobrevive a este programa.
 settings-relay-choose-tx-closes-so-de = Escolha “TX fecha” para que o contato *desenergizado* seja o estado desejado quando a placa for desconectada, o computador estiver desligado ou o sdroxide não estiver rodando. Ligado de modo que desenergizado signifique aterrado, um relé morto deixa o SDR surdo — incômodo, e seguro. Ligado do outro jeito, um relé morto mais uma transmissão é um front end morto. Com um amplificador real atrás, escolha a primeira.
@@ -1049,6 +1055,7 @@ settings-profiles-delete = Excluir “{ $name }”
 
 settings-relay-not-usable = Ainda não utilizável: { $why }
 settings-relay-receiving = recebendo
+settings-relay-owned-by-this-radio = atribuído a este rádio
 settings-relay-rx-tx-words = { $rx } / TX { $tx }
 
 ## Janela de Configurações, Servidores: mensagens com valores
@@ -1880,8 +1887,6 @@ settings-radio-both-tuners-running-api-fixes = Com os dois sintonizadores rodand
 settings-radio-rates-below-2-msps-run = Taxas abaixo de 2 Msps fazem o ADC rodar a 2 Msps e decimam no serviço. Tem efeito em Aplicar.
 settings-radio-reduced-adc-resolution = {"  "}(resolução reduzida do ADC)
 topbar-sdrplay-if-hint = Um sintonizador em FI baixa (1,620 MHz) em vez de FI zero: sem pico de DC, vazamento de OL ou imagem no centro. Ligado por padrão até 2 Msps; uma taxa maior roda em FI zero, e um clique ali vai para 2 Msps em FI baixa. Alternar reabre o rádio.
-topbar-sdrplay-if-low-hint = FI baixa (1,620 MHz): sem pico de DC, vazamento de OL ou imagem no centro. Clique: FI zero, para taxas acima de 2 Msps.
-topbar-sdrplay-if-zero-hint = FI zero: pico de DC, vazamento de OL e imagem no centro parecem sinais. Reduza a banda para 2 Msps para usar FI baixa sem esses artefatos: clique.
 topbar-sdrplay-if-dual = Um RSPduo com os dois sintonizadores já usa FI baixa
 settings-radio-if-bandwidth = Largura de banda de F.I.
 settings-radio-low-if = FI baixa
@@ -1896,6 +1901,8 @@ settings-radio-lets-if-gain-reduction-go = Deixa a redução de ganho de F.I. de
 settings-radio-allow-if-gain-reduction-below = Permitir redução de ganho de F.I. abaixo de 20 dB
 settings-radio-front-end-attenuation-steps-0 = Atenuação do front end em passos: 0 é o ganho máximo, cada passo acima acrescenta mais atenuação. Algumas faixas têm menos passos — o driver limita e mantém a sua escolha para quando você sintonizar de volta, e a barra aqui termina no que a faixa em que o rádio está aceitará. Uma escolha mais alta feita em outra faixa é mantida e continua mostrada ao lado. Vale imediatamente.
 settings-radio-t-0-max-gain = 0 = ganho máximo
+settings-radio-sdrplay-auto-lna = LNA automático
+settings-radio-sdrplay-auto-lna-hover = Deixa o receptor escolher sozinho o estado do LNA. Ele acrescenta atenuação enquanto o conversor está sobrecarregado ou o AGC de FI chegou ao limite, e a retira quando pode. O estado do LNA acima passa a ser o ganho máximo que ele pode usar. É o mesmo que um clique no rótulo LNA na janela principal. Aplica-se imediatamente.
 settings-radio-reference-error-parts-per-million-2 = Erro de referência em partes por milhão, aplicado pelo próprio dispositivo. Vale imediatamente.
 settings-radio-radio-s-tuner = O sintonizador deste rádio
 settings-radio-tuner = Sintonizador
@@ -1962,6 +1969,10 @@ settings-radio-socket = Seu conector
 settings-radio-same-first = Igual à primeira
 settings-radio-gain-2 = Seu ganho
 settings-radio-set-low-coupled-sample-your = Ajuste BAIXO. A amostra acoplada do seu próprio transmissor é um sinal forte, e uma cadeia de realimentação levada à compressão mede mal a curva do amplificador — ela ensina à correção a própria distorção. Comece no fundo e use o atenuador do acoplador.
+settings-radio-pluto-rx2 = Segunda cadeia de recepção (RX2)
+settings-radio-pluto-rx2-intro = Numa placa 2R2T (Pluto+, PlutoSky R2 com firmware 2R2T) este rádio pode ficar com o RX2: como segunda antena, ou como amostra do seu próprio transmissor para o PureSignal. O RX2 compartilha oscilador e relógio com o RX1, então ouve a mesma faixa no mesmo instante, e funciona com ganho fixo e AGC desligado. Enquanto for usado aqui, não fica livre para uma segunda aba de rádio. A mudança de uso vale ao Aplicar.
+settings-radio-pluto-rx2-gain = Ganho do RX2
+settings-radio-pluto-ps-needs-full-duplex = O PureSignal precisa de Full duplex ligado e dos pinos de PTT desligados: o acoplador só é ouvido enquanto a recepção continua durante a transmissão.
 settings-radio-set-so-both-aerials-show = Ajuste para que as duas antenas mostrem aproximadamente o mesmo piso de ruído. Este é o ajuste em que tudo se apoia: a combinação pondera os dois ramos pelo ruído deles, e uma segunda cadeia levada à compressão entrega ao filtro uma cópia distorcida da interferência — que não pode ser subtraída de uma não distorcida.
 settings-radio-table-steps-2 = Passos da tabela
 settings-radio-how-finely-correction-follows-amplifier = Com que precisão a correção segue a curva do amplificador. Mais passos acompanham um joelho mais agudo, mas cada um precisa ser aprendido a partir das amostras que caíram nele — e o topo de um histograma de amplitude de voz é fino. Trinta e dois basta para a curva suave que um amplificador de HF de fato tem. Alterá-lo reinicia a correção.
@@ -2040,8 +2051,8 @@ topbar-logbook-spots-awards-memories-scanner = Diário de contatos, spots, prêm
 topbar-system = SISTEMA
 topbar-linked = Conectado
 topbar-not-linked = Não conectado
-topbar-bar-trace = barra / traço
-topbar-needle-bar-trace = agulha / barra / traço
+topbar-bar-trace = barra / LED / traço
+topbar-needle-bar-trace = agulha / barra / LED / traço
 topbar-swap-vfos = Trocar VFOs
 topbar-copy-b = Copiar A para B
 topbar-clip = Área de transferência: esquerdo enche / direito esvazia
@@ -2085,6 +2096,9 @@ topbar-counted-steps-not-decibels-what =
 topbar-gain = Ganho
 
 
+topbar-sdrplay-auto-lna-hint =
+    Clique em LNA para automático: o receptor escolhe sozinho o estado do LNA
+    Aceso = ligado; o controle define então o ganho máximo que ele pode usar
 topbar-plutosdr-s-own-agc-setting =
     {""}
 
@@ -2180,10 +2194,6 @@ topbar-radio-s-own-power-switch =
     Para que LIGAR alcance alguma coisa, a ponta de controle do rádio precisa ficar acordada enquanto ele está desligado: Network Control pela LAN, ou uma porta CI-V ainda alimentada pela rede em um equipamento desligado pelo painel frontal.
 topbar-switch-radio = Ligar o rádio
 topbar-switch-radio-off-audio-meters = Desligar o rádio. O áudio e os medidores param com ele.
-topbar-what-second-aerial-click-swap =
-    Para que serve a segunda antena — clique para trocar.
-
-    CANCELAR a subtrai da primeira, no ganho, fase e atraso que fazem uma fonte de ruído local se alinhar nas duas: a forma em DSP de um defasador cancelador de ruído. COMBINAR soma as duas na fase que reforça, ponderadas pelo quão bem cada uma ouve — recepção por diversidade, que preenche os desvanecimentos.
 topbar-hold = MANTER
 topbar-stop-filter-moving-reach-moment = Pare o filtro de se mover. Use isto no momento em que um nulo aparecer: um filtro deixado adaptando se reapontará para o que ficar mais forte, o que, em uma faixa silenciosa, é a estação que você está ouvindo.
 topbar-restart = REINICIAR
@@ -2281,9 +2291,6 @@ topbar-memory-channels = Canais de memória
 topbar-scanner-stopped-signal = Scanner — parado em um sinal
 topbar-scanner-running = Scanner — em execução
 topbar-scan-memory-channels-frequency-range = Varre canais de memória ou uma faixa de frequências
-topbar-hfdl-ground-network-decode-log = Rede terrestre HFDL — o log de decodificação e o mapa de aeronaves, abaixo da cascata. Ligue o decodificador com ESCUTAR dentro do painel.
-topbar-hfdl-ground-network-decoding-now = Rede terrestre HFDL — decodificando agora. Abra o painel.
-topbar-hfdl-ground-network-aircraft-shortwave = Rede terrestre HFDL — o enlace de dados de ondas curtas das aeronaves, um canal de escuta por vez
 topbar-grid-tracker-worked-maidenhead-squares = Rastreador de locators — quadrados Maidenhead trabalhados num mapa, com o que é ouvido
 topbar-amplifier-set-up-hardrock-under = Amplificador — configure um Hardrock em Configurações → Amplificador
 topbar-settings-device-gains-antennas-audio = Configurações — ganhos dos dispositivos, antenas, dispositivos de áudio
@@ -2295,6 +2302,20 @@ topbar-recent = RECENTES
 topbar-recent-empty =
     Preenche após 3 s em um local
 topbar-mode = MODO
+topbar-recent-more = MAIS { $n }
+topbar-recent-less = MENOS
+topbar-mode-tab-voice = Voz
+topbar-mode-tab-broadcast = Radiodifusão
+topbar-mode-tab-keyboard = Teclado
+topbar-mode-tab-weak = Sinal fraco
+topbar-mode-tab-utility = Serviços
+topbar-mode-legend-tx = transmite
+topbar-mode-legend-rx = só recepção
+topbar-digi-image = Imagem
+topbar-digi-data = Dados
+topbar-digi-aviation = Aviação
+topbar-digi-sea = Mar
+topbar-digi-probes = Sondas
 
 ## Barra superior: os chips de janela da caixa Sistema.
 
@@ -2308,7 +2329,6 @@ topbar-chip-public-sdr = SDR PÚBLICO
 topbar-chip-mail = E-MAIL
 topbar-chip-mem = MEM
 topbar-chip-scan = SCAN
-topbar-chip-hfdl = HFDL
 topbar-chip-grid = GRID
 topbar-chip-amp = AMP
 topbar-chip-settings = ⚙ CONFIG
@@ -4752,6 +4772,8 @@ speech-browser-client-cannot-speak-yet = o cliente de navegador ainda não conse
 ## freqdisplay (src/widgets/freq_display.rs)
 
 freqdisplay-double-click-type-frequency = Clique duas vezes para digitar uma frequência
+freqdisplay-right-click-sets-step = Clique com o botão direito para sintonizar em passos deste dígito
+freqdisplay-shift-right-click-zeros = Shift + clique direito ou clique do meio para zerar este dígito e os à direita dele
 freqdisplay-tap-type-frequency = Toque para digitar uma frequência
 
 ## solarstate (src/solar3d/state.rs)
@@ -6048,9 +6070,6 @@ textmodem-psk-coded-hint =
            *[other] portadoras
         }, { $code }, { $bw } Hz de largura
 
-topbar-sk-filter-after-nr-hint = SK após RNN/DFNR — e após o AGC: o que o filtro tira não volta (veja o reforço ao lado); desligado: antes do AGC, que repõe o nível
-topbar-sk-filter-boost-hint = Reforço após o filtro SK, 0–18 dB (5 dB), limitado suavemente abaixo do fundo de escala: após o NR nada repõe o nível que o filtro tira
-topbar-sk-filter-boost-before-nr = Antes do NR o AGC repõe o nível; o reforço só age após o NR
 
 ## hfdl: estações de solo (src/app/hfdl.rs)
 
@@ -6153,3 +6172,19 @@ hfdl-feed-sbs-status = { $clients ->
         [one] { $clients } cliente conectado
        *[other] { $clients } clientes conectados
     } · { $n } posições enviadas
+
+backend-perseus = Microtelecom Perseus (USB)
+
+settings-radio-no-perseus-found-press = Nenhum receptor Perseus encontrado — procure novamente
+
+settings-radio-settled-at-open = definido na abertura: o receptor reprograma seu FPGA para esta taxa, alterá-la reabre o rádio
+
+settings-radio-preselector = Pré-seletor
+
+settings-radio-preselector-hover = O filtro pré-seletor do receptor. Utilizável apenas acima de 1,5 MHz; abaixo disso o rádio o desliga, pois em circuito ele removeria o sinal em vez da faixa.
+
+settings-radio-perseus-below-1-5-mhz = Somente recepção. Abaixo de 1,5 MHz o pré-seletor é desligado automaticamente: ali, em circuito, ele remove o sinal em vez da faixa de radiodifusão.
+
+settings-radio-dither-hover = Dithering de hardware no ADC: um pouco de ruído para que os bits mais baixos fiquem lineares. Desligado para uma faixa silenciosa, ligado para uma medição mais limpa.
+
+settings-radio-preamp-hover = O pré-amplificador do ADC: o segundo estágio de ganho do receptor, cerca de 10 dB. Desligado, a menos que uma faixa silenciosa precise dele: ele sobe o piso de ruído junto com o sinal.

@@ -41,6 +41,9 @@ pub(in crate::app) enum AdsbSort {
     /// there is no distance without one.
     Range,
     Signal,
+    /// Share of the expected position messages heard: the aircraft at the edge
+    /// of what the antenna sees, at the bottom.
+    Reception,
 }
 
 /// How the sighting log is ordered.
@@ -229,16 +232,38 @@ impl SdroxideApp {
             // Why: HDZ 2026-11-18: „du kannst das ganze rechte Feld nehmen,
             //      das kann mit einem Chip Map gegen Plots getauscht werden“.
             if self.view.adsb_show_log {
-                for (plots, text, tip) in [
-                    (false, tr!("adsb-chip-map"), tr!("adsb-chip-map-tip")),
-                    (true, tr!("adsb-chip-plots"), tr!("adsb-chip-plots-tip")),
+                // Which of the three is up: map, the log's bar chart, or the
+                // station's graphs over time.
+                let now_side =
+                    if self.view.adsb_log_graphs { 2 } else { u8::from(self.view.adsb_log_plots) };
+                for (side, text, tip) in [
+                    (0u8, tr!("adsb-chip-map"), tr!("adsb-chip-map-tip")),
+                    (1, tr!("adsb-chip-plots"), tr!("adsb-chip-plots-tip")),
+                    (2, tr!("adsb-chip-graphs"), tr!("adsb-chip-graphs-tip")),
                 ] {
-                    if crate::chrome::chip(ui, self.view.adsb_log_plots == plots, small(text))
+                    if crate::chrome::chip(ui, now_side == side, small(text))
                         .on_hover_text(tip)
                         .clicked()
                     {
-                        self.view.adsb_log_plots = plots;
+                        self.view.adsb_log_plots = side == 1;
+                        self.view.adsb_log_graphs = side == 2;
                     }
+                }
+                if self.view.adsb_log_graphs {
+                    use crate::adsb_graphs::{SPANS, span_label};
+                    ui.add_space(6.0);
+                    for (i, s) in SPANS.iter().enumerate() {
+                        if crate::chrome::chip(
+                            ui,
+                            usize::from(self.view.adsb_graphs_span) == i,
+                            small(span_label(*s)),
+                        )
+                        .clicked()
+                        {
+                            self.view.adsb_graphs_span = i as u8;
+                        }
+                    }
+                    return;
                 }
                 if self.view.adsb_log_plots {
                     use crate::adsb_plots::Axis;
@@ -268,7 +293,18 @@ impl SdroxideApp {
                 self.view.adsb_map_airports,
                 small(tr!("adsb-chip-airports")),
             )
-            .on_hover_text(tr!("adsb-chip-airports-tip"))
+            // Where the airports come from, and what to do when none are in.
+            // Why: HDZ 2026-11-29: "flughafen chip, tooltip mit hinweis wie man
+            //      an die daten kommt".
+            .on_hover_text(format!(
+                "{}\n{}",
+                tr!("adsb-chip-airports-tip"),
+                match (self.adsb_routes.summary().map_airports, self.view.adsb_online_lookups) {
+                    (Some(n), _) => tr!("adsb-chip-airports-have", n = n),
+                    (None, false) => tr!("adsb-chip-airports-offline"),
+                    (None, true) => tr!("adsb-chip-airports-loading"),
+                }
+            ))
             .context_menu_link("https://ourairports.com/data/")
             .clicked()
             {
@@ -297,13 +333,6 @@ impl SdroxideApp {
             {
                 self.view.adsb_map_clouds = !self.view.adsb_map_clouds;
             }
-            if crate::chrome::chip(ui, self.view.adsb_map_storms, small(tr!("adsb-chip-storms")))
-                .on_hover_text(tr!("adsb-chip-storms-tip"))
-                .context_menu_link(NOWCOAST)
-                .clicked()
-            {
-                self.view.adsb_map_storms = !self.view.adsb_map_storms;
-            }
             let (wx_name, wx_lic, wx_url) =
                 crate::adsb_wx::Source::pick(self.view.adsb_wx_source, self.adsb_home()).info();
             if crate::chrome::chip(ui, self.view.adsb_map_wx, small(tr!("adsb-chip-wx")))
@@ -322,6 +351,18 @@ impl SdroxideApp {
                 .clicked()
             {
                 self.view.adsb_map_alt = !self.view.adsb_map_alt;
+                self.view.adsb_map_sig = false;
+            }
+            // The same trail coloured by signal level (HDZ 2026-11-27: „neben
+            // dem höhen farbcode noch einen s/n farbcode“). One colouring at a
+            // time: the two share the trail and the legend.
+            #[cfg(not(target_arch = "wasm32"))]
+            if crate::chrome::chip(ui, self.view.adsb_map_sig, small(tr!("adsb-chip-sig")))
+                .on_hover_text(tr!("adsb-chip-sig-tip"))
+                .clicked()
+            {
+                self.view.adsb_map_sig = !self.view.adsb_map_sig;
+                self.view.adsb_map_alt = false;
             }
             let range = self.view.adsb_map_range;
             let tip =
@@ -1151,6 +1192,16 @@ impl SdroxideApp {
                         format!("{:.3} MHz ({:+.0} kHz)", hz / 1e6, (hz - MODE_S_HZ) / 1e3),
                     ));
                 }
+                if let Some(share) = a.rx_share {
+                    rows.push((
+                        tr!("adsb-row-rx"),
+                        tr!(
+                            "adsb-rx-share",
+                            pct = format!("{:.0}", share * 100.0),
+                            secs = format!("{:.0}", sdroxide_types::ADSB_RX_WINDOW_S)
+                        ),
+                    ));
+                }
                 rows.push((tr!("adsb-row-frames"), format!("{} ({})", a.frames, a.source.label())));
                 rows.push((tr!("adsb-first-heard"), fmt_age(now - a.first_at)));
 
@@ -1203,6 +1254,10 @@ impl SdroxideApp {
         let top = ui.cursor().top();
         self.adsb_map_chips(ui, in_window);
         let h = (h - (ui.cursor().top() - top)).max(60.0);
+        if self.view.adsb_show_log && self.view.adsb_log_graphs {
+            self.adsb_station_graphs(ui, h);
+            return;
+        }
         if self.view.adsb_show_log && self.view.adsb_log_plots {
             self.adsb_log_plot(ui, h);
             return;
@@ -1217,9 +1272,22 @@ impl SdroxideApp {
             .and_then(|a| self.adsb_routes.route(&a.callsign))
             .map(|r| r.iter().filter_map(|c| self.adsb_routes.airport(c)).collect())
             .unwrap_or_default();
+        // Every aircraft's route as the table's short code, for its tooltip;
+        // the route in full is in the selected aircraft's card (HDZ
+        // 2026-11-27: „die strecke ist ja im selektionsfenster links drin,
+        // also reicht das kurzzeichen“). Asked for as the table asks, so only
+        // the airlines heard are fetched.
+        let routes: std::collections::HashMap<u32, String> = st
+            .aircraft
+            .iter()
+            .filter(|a| a.lat.is_some())
+            .filter_map(|a| {
+                let r = self.adsb_routes.route(&a.callsign)?;
+                Some((a.icao, crate::adsb_route::short(&r)))
+            })
+            .collect();
         let night = self.night_texture(ui.ctx());
-        let (clouds_tex, clouds_credit) = if self.view.adsb_map_clouds || self.view.adsb_map_storms
-        {
+        let (clouds_tex, clouds_credit) = if self.view.adsb_map_clouds {
             self.adsb_clouds.poll(ui.ctx(), now);
             let tex = self.adsb_clouds.texture();
             let credit = if tex.is_some() {
@@ -1256,7 +1324,8 @@ impl SdroxideApp {
         let airports =
             if self.view.adsb_map_airports { self.adsb_routes.map_airports() } else { None };
         #[cfg(not(target_arch = "wasm32"))]
-        let alt_trails = self.view.adsb_map_alt.then(|| self.adsb_tracks.recent());
+        let alt_trails =
+            (self.view.adsb_map_alt || self.view.adsb_map_sig).then(|| self.adsb_tracks.recent());
         #[cfg(target_arch = "wasm32")]
         let alt_trails = None;
         let layers = crate::adsb_map::Layers {
@@ -1266,15 +1335,132 @@ impl SdroxideApp {
             pointer: self.view.adsb_map_pointer,
             wx,
             clouds: clouds_tex,
-            storms: self.view.adsb_map_storms.then_some(self.adsb_clouds.cells.as_slice()),
             clouds_credit,
             airports,
             stamp: self.view.adsb_map_stamp,
+            routes: Some(&routes),
             alt_planes: self.view.adsb_alt_planes,
             alt_trails,
+            sig: self.view.adsb_map_sig,
         };
         let state = &mut self.adsb_map;
         crate::adsb_map::show(ui, state, &st.aircraft, &route, home, now, cfg, h, layers);
+    }
+
+    /// The station over time: rate, aircraft and range from this decoder, and
+    /// when the frames come from `readsb` elsewhere, that host's signal, noise,
+    /// strong-signal share, temperature and WiFi.
+    fn adsb_station_graphs(&mut self, ui: &mut egui::Ui, h: f32) {
+        use crate::adsb_graphs::{Curve, Panel, SPANS, Sample, draw};
+        let span = SPANS.get(usize::from(self.view.adsb_graphs_span)).copied().unwrap_or(3600);
+        let now = crate::time::now_unix();
+        let remote = self.adsb_graphs.has_remote(now - span);
+        let (cyan, amber, gray) =
+            (theme::CYAN(), egui::Color32::from_rgb(235, 170, 60), theme::gray(150));
+        let mut panels = vec![
+            Panel {
+                title: tr!("adsb-graph-rate"),
+                unit: "/min",
+                decimals: 0,
+                curves: vec![Curve {
+                    label: String::new(),
+                    color: cyan,
+                    get: |s: &Sample| s.msgs_min,
+                }],
+            },
+            Panel {
+                title: tr!("adsb-graph-aircraft"),
+                unit: "",
+                decimals: 0,
+                curves: vec![
+                    Curve {
+                        label: tr!("adsb-graph-heard"),
+                        color: cyan,
+                        get: |s: &Sample| s.aircraft,
+                    },
+                    Curve {
+                        label: tr!("adsb-graph-placed"),
+                        color: amber,
+                        get: |s: &Sample| s.placed,
+                    },
+                ],
+            },
+            Panel {
+                title: tr!("adsb-graph-range"),
+                unit: "km",
+                decimals: 0,
+                curves: vec![
+                    Curve { label: tr!("adsb-graph-max"), color: cyan, get: |s: &Sample| s.max_km },
+                    Curve {
+                        label: tr!("adsb-graph-q75"),
+                        color: amber,
+                        get: |s: &Sample| s.q75_km,
+                    },
+                    Curve {
+                        label: tr!("adsb-graph-median"),
+                        color: gray,
+                        get: |s: &Sample| s.med_km,
+                    },
+                ],
+            },
+        ];
+        if remote {
+            panels.push(Panel {
+                title: tr!("adsb-graph-level"),
+                unit: "dBFS",
+                decimals: 1,
+                curves: vec![
+                    Curve {
+                        label: tr!("adsb-graph-signal"),
+                        color: cyan,
+                        get: |s: &Sample| s.signal,
+                    },
+                    Curve {
+                        label: tr!("adsb-graph-noise"),
+                        color: gray,
+                        get: |s: &Sample| s.noise,
+                    },
+                ],
+            });
+            panels.push(Panel {
+                title: tr!("adsb-graph-strong"),
+                unit: "%",
+                decimals: 1,
+                curves: vec![Curve {
+                    label: String::new(),
+                    color: amber,
+                    get: |s: &Sample| s.strong_pct,
+                }],
+            });
+            panels.push(Panel {
+                title: tr!("adsb-graph-temp"),
+                unit: "°C",
+                decimals: 1,
+                curves: vec![Curve {
+                    label: String::new(),
+                    color: amber,
+                    get: |s: &Sample| s.temp_c,
+                }],
+            });
+            panels.push(Panel {
+                title: tr!("adsb-graph-wifi"),
+                unit: "dBm",
+                decimals: 0,
+                curves: vec![Curve {
+                    label: String::new(),
+                    color: cyan,
+                    get: |s: &Sample| s.wifi_dbm,
+                }],
+            });
+        }
+        let note =
+            if remote { tr!("adsb-graph-note-remote") } else { tr!("adsb-graph-note-local") };
+        ui.label(RichText::new(note).size(9.5).weak());
+        let size = egui::vec2(ui.available_width(), (h - 24.0).max(120.0));
+        draw(ui, &self.adsb_graphs, &panels, span, now, size, theme::gray(200));
+        // A sample arrives every ten seconds; the curves should not wait for
+        // the pointer to move.
+        ui.ctx().request_repaint_after(std::time::Duration::from_secs(2));
     }
 
     /// The log's lines as a bar chart, counted by the axis picked over it.
@@ -1470,6 +1656,42 @@ impl SdroxideApp {
                     });
                     ui.end_row();
 
+                    // What the lookups hold, and a way to fetch it all again.
+                    ui.label(tr!("adsb-standing-data"));
+                    ui.horizontal(|ui| {
+                        let sum = self.adsb_routes.summary();
+                        let map =
+                            sum.map_airports.map_or_else(|| "–".to_string(), |n| n.to_string());
+                        let line = tr!(
+                            "adsb-standing-data-line",
+                            map = map,
+                            files = sum.files,
+                            pending = sum.pending,
+                            failed = sum.failed
+                        );
+                        let ink = if sum.failed > 0 {
+                            crate::theme::YELLOW()
+                        } else {
+                            ui.visuals().weak_text_color()
+                        };
+                        ui.label(RichText::new(line).size(9.5).color(ink));
+                        if ui
+                            .add_enabled(
+                                self.view.adsb_online_lookups,
+                                egui::Button::new(
+                                    RichText::new(tr!("adsb-standing-data-reload")).size(10.0),
+                                )
+                                .small(),
+                            )
+                            .on_hover_text(tr!("adsb-standing-data-reload-tip"))
+                            .on_disabled_hover_text(tr!("adsb-standing-data-offline"))
+                            .clicked()
+                        {
+                            self.adsb_routes.reload();
+                        }
+                    });
+                    ui.end_row();
+
                     ui.label(tr!("adsb-trail-length"));
                     ui.horizontal(|ui| {
                         ui.add(
@@ -1632,7 +1854,7 @@ impl SdroxideApp {
     }
 }
 
-/// The cloud mosaic's home, for CLOUDS and STORMS.
+/// The cloud mosaic's home, for CLOUDS.
 const NOWCOAST: &str = "https://nowcoast.noaa.gov/";
 
 /// A right-click on a data chip offers the source's page, where its licence
@@ -1674,6 +1896,7 @@ fn adsb_head_row(ui: &mut egui::Ui, have_home: bool, sort: &mut AdsbSort, desc: 
             (cols.airline, L, &tr!("adsb-airline-col"), None),
             (cols.kind, L, &tr!("adsb-type-col"), None),
             (cols.df, R, "Δf", None),
+            (cols.rx, R, "RX%", Some(AdsbSort::Reception)),
             (cols.sig, R, "SIG", Some(AdsbSort::Signal)),
             (cols.trk, R, "TRK", None),
             (cols.vs, R, &tr!("adsb-v-s"), None),
@@ -1703,6 +1926,10 @@ const AIRLINE_W: f32 = 116.0;
 const DF_W: f32 = 40.0;
 /// The nominal Mode S reply frequency the carrier offset is counted from.
 const MODE_S_HZ: f64 = 1_090_000_000.0;
+/// The reception share column, `87` (% of the expected positions), left of SIG.
+/// Why: HDZ 2026-11-17: „die Schleppendichte als QM-Parameter neben der Signalstärke“ —
+/// the track thinning out showed where a building blocks the view.
+const RX_W: f32 = 36.0;
 
 /// Column x offsets, in points from the left of a row.
 struct Cols {
@@ -1721,6 +1948,8 @@ struct Cols {
     kind: f32,
     /// Carrier offset, kHz from 1090 MHz.
     df: f32,
+    /// Share of the expected position messages heard, per cent.
+    rx: f32,
     sig: f32,
     trk: f32,
     vs: f32,
@@ -1746,18 +1975,16 @@ fn columns(w: f32, have_home: bool) -> Cols {
     // heading has to clear the fixed left-hand group, and at [`WIDE_W`] it
     // just does — with or without a range column between it and the edge.
     let sig = if w < WIDE_W { f32::NAN } else { trk - 34.0 };
-    // The carrier offset comes in after the signal and goes before it: it is
-    // what tells two traces in the waterfall apart, and nothing else needs it.
-    let df = if sig.is_nan() || w < WIDE_W + 2.0 * DF_W { f32::NAN } else { sig - DF_W };
+    // The reception share beside the signal, which it qualifies: a strong
+    // signal heard one message in three is a path half blocked, not a weak
+    // transmitter. It comes in after the signal and goes before it.
+    let rx = if sig.is_nan() || w < WIDE_W + RX_W { f32::NAN } else { sig - RX_W };
+    // The carrier offset comes in last and goes first: it is what tells two
+    // traces in the waterfall apart, and nothing else needs it.
+    let df = if rx.is_nan() || w < WIDE_W + RX_W + 2.0 * DF_W { f32::NAN } else { rx - DF_W };
     // The route sits after the speed, left-aligned, only where the first of the
     // right-hand columns leaves it room for `EDDK›…›GCLP`.
-    let first_right = if !df.is_nan() {
-        df
-    } else if sig.is_nan() {
-        trk
-    } else {
-        sig
-    };
+    let first_right = [df, rx, sig, trk].into_iter().find(|x| !x.is_nan()).unwrap_or(trk);
     let route = if first_right - 28.0 - ROUTE_X >= ROUTE_W { ROUTE_X } else { f32::NAN };
     // Right of the codes: the places, the airline and the type, in whatever
     // is left before the first right-hand column. The places give way first,
@@ -1792,6 +2019,7 @@ fn columns(w: f32, have_home: bool) -> Cols {
         airline_w,
         kind,
         df,
+        rx,
         sig,
         trk,
         vs,
@@ -2053,6 +2281,13 @@ fn adsb_row(
         small.clone(),
         dim,
     );
+    put(
+        cols.rx,
+        egui::Align2::RIGHT_CENTER,
+        a.rx_share.map(|s| format!("{:.0}", s * 100.0)).unwrap_or_default(),
+        small.clone(),
+        dim,
+    );
     put(cols.sig, egui::Align2::RIGHT_CENTER, format!("{:.0}", a.rssi_dbfs), small.clone(), dim);
     put(
         cols.trk,
@@ -2139,6 +2374,7 @@ fn sort_rows(rows: &mut [&AdsbAircraft], by: AdsbSort, desc: bool, home: Option<
                 Some(-sdroxide_types::distance_km(h, (lat, lon)))
             }
             AdsbSort::Signal => Some(f64::from(a.rssi_dbfs)),
+            AdsbSort::Reception => a.rx_share.map(f64::from),
         }
     };
     if by == AdsbSort::Callsign {
@@ -2213,7 +2449,14 @@ fn active_count(aircraft: &[AdsbAircraft], now: i64) -> usize {
 /// A readout in a slot of fixed width, so a number that grows a digit cannot
 /// re-flow the header.
 fn slot(ui: &mut egui::Ui, w: f32, text: &str, color: egui::Color32) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, 16.0), egui::Sense::hover());
+    // At least `w`, so a count that changes does not move the row; wider
+    // when the words need it. The widths were set for English, and the
+    // German „— fehlerhafte CRC“ was cut at „fehlerhafte (“.
+    // Why: HDZ 2026-11-27: „kleiner grafik glitch“ (screenshot of the cut).
+    let font = egui::FontId::monospace(10.0);
+    let need = ui.painter().layout_no_wrap(text.to_string(), font.clone(), color).size().x;
+    let (rect, resp) =
+        ui.allocate_exact_size(egui::vec2(w.max(need.ceil() + 2.0), 16.0), egui::Sense::hover());
     if !ui.is_rect_visible(rect) {
         return resp;
     }
@@ -2221,7 +2464,7 @@ fn slot(ui: &mut egui::Ui, w: f32, text: &str, color: egui::Color32) -> egui::Re
         egui::pos2(rect.left(), rect.center().y),
         egui::Align2::LEFT_CENTER,
         text,
-        egui::FontId::monospace(10.0),
+        font,
         color,
     );
     resp
@@ -2377,7 +2620,8 @@ mod tests {
         while w < 1600.0 {
             for have_home in [true, false] {
                 let c = columns(w, have_home);
-                let first_right = [c.df, c.sig, c.trk].into_iter().find(|x| !x.is_nan()).unwrap();
+                let first_right =
+                    [c.df, c.rx, c.sig, c.trk].into_iter().find(|x| !x.is_nan()).unwrap();
                 // The right-hand columns are right-aligned: their text starts
                 // up to about 28 points left of their x.
                 let limit = first_right - 28.0;
@@ -2412,7 +2656,7 @@ mod tests {
         while w < 900.0 {
             for have_home in [true, false] {
                 let c = columns(w, have_home);
-                let mut xs: Vec<f32> = [c.df, c.sig, c.trk, c.vs, c.sqk, c.range, c.age]
+                let mut xs: Vec<f32> = [c.df, c.rx, c.sig, c.trk, c.vs, c.sqk, c.range, c.age]
                     .into_iter()
                     .filter(|x| !x.is_nan())
                     .collect();

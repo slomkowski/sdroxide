@@ -253,6 +253,9 @@ impl eframe::App for SdroxideApp {
         // before anything draws, so a change in Settings → UI reaches the
         // needle and the waterfall on the same frame it reaches the scheduler.
         crate::repaint::set_frame_period_ms(1000 / u64::from(self.ui_settings.fps().max(1)));
+        // How much smooth scrolling is one step, for every control the wheel
+        // steps — the panadapter, the readout's digits, the ribbon sliders.
+        crate::widgets::set_wheel_points_per_step(&ctx, self.input.cfg.wheel.points_per_step);
         // Which radio the ids minted below belong to. Split view draws several
         // apps per frame; each declares itself before it draws anything.
         crate::layout::set_radio_salt(&ctx, self.radio_id);
@@ -451,7 +454,13 @@ impl eframe::App for SdroxideApp {
         // A persistent radio-audio warning (input unavailable / mono-for-IQ)
         // rides above the panadapter with a dismiss button, so a silent RX
         // failure is explained rather than reading as "waiting for spectrum".
-        if let Some(notice) = self.radio_notice.clone() {
+        // A radio switched off on purpose can be left without its banner — the
+        // rings on its tab already say it is off (`UiSettings::quiet_off_radios`).
+        let shown = self
+            .radio_notice
+            .as_deref()
+            .and_then(|n| sdroxide_types::notice_to_show(n, self.ui_settings.quiet_off_radios));
+        if let Some(notice) = shown {
             let (wash, rule, mark, ink) = notice_banner_colors();
             egui::Frame::new()
                 .fill(wash)
@@ -1148,6 +1157,10 @@ impl eframe::App for SdroxideApp {
                 self.desired_at = now;
             }
             if self.sent_cfg.is_none() || now - self.desired_at >= CFG_DEBOUNCE_S {
+                let levels = |c: &SpectrumConfig| (c.db_floor, c.db_ceil);
+                if self.sent_cfg.as_ref().map(levels) != Some(levels(&ideal)) {
+                    self.levels_sent_at = now;
+                }
                 self.sent_cfg = Some(ideal);
                 cmds.push(Command::SetSpectrumCfg(ideal));
             }
@@ -1695,6 +1708,7 @@ impl SdroxideApp {
                 RadioEvent::State(s) => {
                     let prev_vfo = self.state.active_freq_hz();
                     let prev_rate = self.state.sample_rate;
+                    let prev_decimation = self.state.decimation;
                     let prev_mode = self.state.rx[0].mode;
                     let prev_band = self.state.band;
                     self.state = s;
@@ -1718,7 +1732,7 @@ impl SdroxideApp {
                     {
                         self.clear_digi_band_rx();
                     }
-                    self.recenter_if_tuned_away(prev_vfo, prev_rate);
+                    self.recenter_if_tuned_away(prev_vfo, prev_rate, prev_decimation, now);
                     // The announcer diffs *this* — the engine's own snapshot —
                     // rather than `self.state` per frame, because the UI
                     // mutates that optimistically before the engine confirms
@@ -1815,7 +1829,10 @@ impl SdroxideApp {
                 RadioEvent::WavelogBatch(b) => self.on_wavelog_batch(*b),
                 RadioEvent::Notice(n) => {
                     if self.focused {
-                        self.speech.announcer.on_notice(n.as_deref(), now);
+                        let spoken = n.as_deref().and_then(|t| {
+                            sdroxide_types::notice_to_show(t, self.ui_settings.quiet_off_radios)
+                        });
+                        self.speech.announcer.on_notice(spoken.as_deref(), now);
                     }
                     self.radio_notice = n;
                 }
@@ -2017,6 +2034,13 @@ impl SdroxideApp {
                     // the diagram keeps filling while another pane is up.
                     let home = self.adsb_home();
                     self.adsb_coverage.note(home, &st.aircraft, crate::time::now_unix());
+                    // The feed's host is asked for its figures only while
+                    // the graphs are on screen; sampling runs regardless.
+                    let feed_host = (self.view.adsb_show_log && self.view.adsb_log_graphs)
+                        .then(|| self.beast_edit.in_target())
+                        .flatten()
+                        .and_then(|a| crate::adsb_graphs::host_of(&a));
+                    self.adsb_graphs.note(&st, home, feed_host, crate::time::now_unix());
                     #[cfg(not(target_arch = "wasm32"))]
                     {
                         let instrument = self.adsb_instrument();
@@ -2383,6 +2407,7 @@ impl SdroxideApp {
     /// ↑/↓ ±1 kHz, PgUp/PgDn ±10 kHz, M mute, N noise blanker, F fit span.
     fn control_inputs(&mut self, ctx: &egui::Context, now: f64, cmds: &mut Vec<Command>) {
         let mut speech_acts: Vec<sdroxide_types::Action> = Vec::new();
+        let floor_shift = self.floor_shift_db(now);
         // Destructured rather than borrowed field-by-field: the runtime needs
         // `state` and the window flags mutably at the same time, and they are
         // disjoint parts of `self`.
@@ -2425,6 +2450,7 @@ impl SdroxideApp {
             rig_squelch,
             agc_without_off,
             zoom_out,
+            floor_shift,
         };
         input.poll_pointer_and_keys(ctx, state, &mut sink, cmds);
         #[cfg(not(target_arch = "wasm32"))]
@@ -2455,6 +2481,7 @@ impl SdroxideApp {
         cmds: &mut Vec<Command>,
     ) {
         let mut speech_acts: Vec<sdroxide_types::Action> = Vec::new();
+        let floor_shift = self.floor_shift_db(now);
         let SdroxideApp {
             state,
             view,
@@ -2490,6 +2517,7 @@ impl SdroxideApp {
             rig_squelch,
             agc_without_off,
             zoom_out,
+            floor_shift,
         };
         crate::input::apply_action(
             act,
@@ -2536,6 +2564,7 @@ impl SdroxideApp {
     /// De-assert every held control. Closing the window while a footswitch or
     /// a bound key is down must not leave the transmitter keyed.
     pub(in crate::app) fn release_held_controls(&mut self, cmds: &mut Vec<Command>) {
+        let floor_shift = self.floor_shift.get();
         let SdroxideApp {
             input,
             state,
@@ -2574,6 +2603,7 @@ impl SdroxideApp {
             agc_without_off,
             // Releasing held keys never pans or zooms, so the passband will do.
             zoom_out: (state.center_hz, state.sample_rate),
+            floor_shift,
         };
         input.release_all(state, &mut sink, cmds);
     }
