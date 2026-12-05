@@ -1826,7 +1826,11 @@ use sdroxide_types::{
 /// `full_duplex`; and `DigiConfig.hold_when_dx_busy`, appended, switches off
 /// the FT8/FT4 stand-down when the station we call is heard working someone
 /// else.
-pub const PROTO_VERSION: u16 = 233;
+///
+/// v234 (local qo100 build): [`sdroxide_types::Backend`] gains `SoundCard`, the
+/// computer's sound card as a direct-sampling (real, 0…fs/2) receiver for
+/// VLF/LF, and [`sdroxide_types::RadioConfig`] gains `soundcard`, appended.
+pub const PROTO_VERSION: u16 = 234;
 const VERSION_BYTE: u8 = 0x13;
 
 #[derive(Debug, thiserror::Error)]
