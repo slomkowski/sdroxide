@@ -1858,7 +1858,11 @@ use sdroxide_types::{
 /// the whole state out of step.
 ///
 /// v240: `RelayChannel` gains opt-in `band_routed` selection for on-air roles.
-pub const PROTO_VERSION: u16 = 240;
+///
+/// v241: [`sdroxide_types::Backend`] gains `SoundCard`, the computer's sound
+/// card as a direct-sampling (real, 0…fs/2) receiver for VLF/LF, and
+/// [`sdroxide_types::RadioConfig`] gains `soundcard`, appended.
+pub const PROTO_VERSION: u16 = 241;
 const VERSION_BYTE: u8 = 0x13;
 
 #[derive(Debug, thiserror::Error)]
