@@ -109,6 +109,10 @@ fn non_ham(region: Region) -> Vec<Seg> {
         s(21.450 * M, 21.850 * M, "13m BC", Kind::Broadcast),
         s(25.670 * M, 26.100 * M, "11m BC", Kind::Broadcast),
         s(26.965 * M, 27.405 * M, "CB", Kind::Cb),
+        // The 2200 m amateur allocation (WRC-07, every region). Carried here
+        // rather than in `Band`, which has no LF band, so that a direct-
+        // sampling sound-card receiver shows it beside the VLF/LF stations.
+        s(0.1357 * M, 0.1378 * M, "2200m HAM", Kind::Ham),
     ];
     // 75 m broadcasting: 3.950–4.000 in Region 1, all of 3.900–4.000 in
     // Region 3, and none of it in Region 2, where the band is 80 m.
@@ -332,6 +336,176 @@ fn stack_digi(lo: f64, hi: f64, region: Region) -> Vec<Vec<DigiSeg>> {
     rows
 }
 
+// ── VLF/LF station markers ──────────────────────────────────────────────────
+//
+// A VLF station is a carrier and some 200 Hz of MSK or keying either side of
+// it — under two pixels on a 0–96 kHz sound-card span — so it cannot be a block
+// with a label inside like everything above. Each is a tick at its frequency
+// with its callsign over it, the callsigns packed into as few rows as keep them
+// from overlapping.
+
+/// What a station is for, which decides its colour.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum StnKind {
+    /// Naval / submarine broadcast (MSK, FSK, CW).
+    Navy,
+    /// Standard frequency and time signal.
+    Time,
+    /// Radionavigation (Alpha).
+    Nav,
+    /// Utility: radio teleswitching, weather RTTY.
+    Util,
+    /// SAQ Grimeton, on the air only on its anniversary days.
+    Heritage,
+}
+
+const C_STN_NAVY: Color32 = Color32::from_rgb(0x5B, 0x9B, 0xF0);
+const C_STN_TIME: Color32 = Color32::from_rgb(0x5C, 0xD6, 0x6B);
+const C_STN_NAV: Color32 = Color32::from_rgb(0xB4, 0x8E, 0xF9);
+const C_STN_UTIL: Color32 = Color32::from_rgb(0xF2, 0xC2, 0x4B);
+const C_STN_HERITAGE: Color32 = Color32::from_rgb(0xF0, 0x5A, 0x9C);
+
+impl StnKind {
+    fn color(self) -> Color32 {
+        match self {
+            StnKind::Navy => C_STN_NAVY,
+            StnKind::Time => C_STN_TIME,
+            StnKind::Nav => C_STN_NAV,
+            StnKind::Util => C_STN_UTIL,
+            StnKind::Heritage => C_STN_HERITAGE,
+        }
+    }
+}
+
+/// One VLF/LF station: carrier in kHz, callsign, and what it is.
+struct Stn {
+    khz: f64,
+    call: &'static str,
+    kind: StnKind,
+}
+
+const fn st(khz: f64, call: &'static str, kind: StnKind) -> Stn {
+    Stn { khz, call, kind }
+}
+
+/// The VLF/LF stations receivable in Europe, low first.
+///
+/// From the operational table of Wikipedia's "List of VLF transmitters"
+/// (revision of June 2026), keeping the transmitters within reach of a
+/// European receiver and leaving out the Pacific, Indian, Chinese and American
+/// sites other than NAA. The four LF utility stations (DCF49, HGA22, DCF39,
+/// DDH47) and Beta's other channels are added from general knowledge. Schedules
+/// change and some of these are off for months at a time, so a tick here says
+/// where to look, not that something is there.
+const STATIONS: &[Stn] = &[
+    st(11.905, "Alpha", StnKind::Nav),
+    st(12.649, "Alpha", StnKind::Nav),
+    st(15.1, "HWU", StnKind::Navy),
+    st(16.4, "JXN", StnKind::Navy),
+    st(16.9, "FTA2", StnKind::Navy),
+    st(17.2, "SAQ", StnKind::Heritage),
+    st(18.1, "RDL", StnKind::Navy),
+    st(18.3, "HWU", StnKind::Navy),
+    st(19.58, "GQD", StnKind::Navy),
+    st(20.27, "ICV", StnKind::Navy),
+    st(20.5, "RJH", StnKind::Time),
+    st(20.76, "ICV", StnKind::Navy),
+    st(20.9, "FTA2", StnKind::Navy),
+    st(21.75, "HWU", StnKind::Navy),
+    st(22.1, "GQD/GVT", StnKind::Navy),
+    st(23.0, "RJH", StnKind::Time),
+    st(23.4, "DHO38", StnKind::Navy),
+    st(24.0, "NAA", StnKind::Navy),
+    st(25.0, "RJH", StnKind::Time),
+    st(25.1, "RJH", StnKind::Time),
+    st(25.5, "RJH", StnKind::Time),
+    st(26.7, "TBB", StnKind::Navy),
+    st(29.7, "DG2", StnKind::Navy),
+    st(37.5, "TFK", StnKind::Navy),
+    st(40.4, "SRC", StnKind::Navy),
+    st(42.5, "SAS2", StnKind::Navy),
+    st(45.9, "NSY", StnKind::Navy),
+    st(49.0, "SXA", StnKind::Navy),
+    st(51.25, "Ruiselede", StnKind::Navy),
+    st(57.7, "LBH", StnKind::Navy),
+    st(60.0, "MSF", StnKind::Time),
+    st(62.6, "FUE/FUG", StnKind::Navy),
+    st(65.25, "Roma", StnKind::Navy),
+    st(65.8, "FUE", StnKind::Navy),
+    st(66.666, "RBU", StnKind::Time),
+    st(77.5, "DCF77", StnKind::Time),
+    st(129.1, "DCF49", StnKind::Util),
+    st(135.43, "HGA22", StnKind::Util),
+    st(139.0, "DCF39", StnKind::Util),
+    st(145.0, "REN", StnKind::Navy),
+    st(147.3, "DDH47", StnKind::Util),
+];
+
+/// Above this view span the station row stands aside: it is for a VLF/LF
+/// receiver's own span, not for the whole of HF, where it would be a smear of
+/// ticks at the left edge.
+const STN_MAX_SPAN: f64 = 400_000.0;
+const MAX_STN_ROWS: usize = 3;
+
+/// One placed station mark: where its tick goes, and which label row its
+/// callsign landed in (`None`: no room — tick only).
+struct StnMark {
+    x: f32,
+    call: &'static str,
+    color: Color32,
+    row: Option<usize>,
+}
+
+/// Width a callsign will take in the panadapter font, estimated rather than
+/// measured so the strip's depth can be worked out without a painter (see
+/// [`height`]). Generous, so estimated neighbours never touch.
+fn est_label_w(call: &str, font: f32) -> f32 {
+    call.chars().count() as f32 * font * 0.62 + 6.0
+}
+
+/// Place the in-view stations: each callsign centred on its tick, in the first
+/// row whose last label ends clear of it, a new row while there are fewer than
+/// [`MAX_STN_ROWS`], and no label at all past that.
+fn layout_stations(view: &ViewState, wf: &Rect, font: f32) -> (Vec<StnMark>, usize) {
+    let mut marks = Vec::new();
+    let mut row_end: Vec<f32> = Vec::new();
+    for stn in STATIONS {
+        let hz = stn.khz * 1000.0;
+        if hz < view.view_lo_hz || hz > view.view_hi_hz {
+            continue;
+        }
+        let x = view.freq_to_x(hz, wf);
+        let w = est_label_w(stn.call, font);
+        let (l, r) = (x - w * 0.5, x + w * 0.5);
+        let row = match row_end.iter().position(|&end| end <= l) {
+            Some(i) => Some(i),
+            None if row_end.len() < MAX_STN_ROWS => {
+                row_end.push(f32::MIN);
+                Some(row_end.len() - 1)
+            }
+            None => None,
+        };
+        if let Some(i) = row {
+            row_end[i] = r;
+        }
+        marks.push(StnMark { x, call: stn.call, color: stn.kind.color(), row });
+    }
+    let rows = row_end.len();
+    (marks, rows)
+}
+
+/// White text with a black outline, centred on `c` — the strip's one way of
+/// writing over the waterfall.
+fn outlined_text(p: &Painter, c: eframe::egui::Pos2, label: &str, font: f32) {
+    let white = p.layout_no_wrap(label.to_string(), FontId::proportional(font), Color32::WHITE);
+    let tp = pos2(c.x - white.size().x * 0.5, c.y - white.size().y * 0.5);
+    let black = p.layout_no_wrap(label.to_string(), FontId::proportional(font), Color32::BLACK);
+    for (ox, oy) in [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
+        p.galley(tp + eframe::egui::vec2(ox, oy), black.clone(), Color32::BLACK);
+    }
+    p.galley(tp, white, Color32::WHITE);
+}
+
 /// Draw one coloured segment in `[top, top+h]`, clipped to the view, with a
 /// centred label when it fits.
 #[allow(clippy::too_many_arguments)]
@@ -412,6 +586,9 @@ struct Plan {
     digi_rows: Vec<Vec<DigiSeg>>,
     n_digi: usize,
     chan_h: f32,
+    stn_marks: Vec<StnMark>,
+    stn_row_h: f32,
+    stn_h: f32,
     total_h: f32,
 }
 
@@ -443,11 +620,28 @@ fn plan(view: &ViewState, wf: &Rect, panel_below: bool) -> Option<Plan> {
     // One row of channel tiles inward of the digi rows, where the radio's
     // country has a channelised service in view (see `channels`).
     let chan_h = if crate::widgets::channels::shown(view) { 14.0 * fs } else { 0.0 };
-    let total_h = base_h + n_digi as f32 * digi_h + chan_h;
+    // VLF/LF station callsigns, innermost, where the view is a VLF/LF span.
+    let stn_row_h = 13.0 * fs;
+    let (stn_marks, stn_rows) =
+        if span <= STN_MAX_SPAN { layout_stations(view, wf, 9.5 * fs) } else { (Vec::new(), 0) };
+    let stn_h = stn_rows as f32 * stn_row_h;
+    let total_h = base_h + n_digi as f32 * digi_h + chan_h + stn_h;
     if panel_below && total_h > wf.height() * PANEL_MAX_FRAC {
         return None;
     }
-    Some(Plan { fs, base_h, digi_h, region, digi_rows, n_digi, chan_h, total_h })
+    Some(Plan {
+        fs,
+        base_h,
+        digi_h,
+        region,
+        digi_rows,
+        n_digi,
+        chan_h,
+        stn_marks,
+        stn_row_h,
+        stn_h,
+        total_h,
+    })
 }
 
 /// Draw the bandplan strip along the oldest edge of the waterfall rect — its
@@ -464,7 +658,19 @@ fn plan(view: &ViewState, wf: &Rect, panel_below: bool) -> Option<Plan> {
 pub fn overlay(p: &Painter, view: &ViewState, wf: &Rect, panel_below: bool) -> f32 {
     let span = view.span();
     let Some(plan) = plan(view, wf, panel_below) else { return 0.0 };
-    let Plan { fs, base_h, digi_h, region, digi_rows, n_digi, chan_h, total_h } = plan;
+    let Plan {
+        fs,
+        base_h,
+        digi_h,
+        region,
+        digi_rows,
+        n_digi,
+        chan_h,
+        stn_marks,
+        stn_row_h,
+        stn_h,
+        total_h,
+    } = plan;
     // The allocation row sits outermost, on the waterfall's oldest edge, with
     // the digi rows stacked inwards from it.
     let flip = view.waterfall_flip;
@@ -510,6 +716,40 @@ pub fn overlay(p: &Painter, view: &ViewState, wf: &Rect, panel_below: bool) -> f
         crate::widgets::channels::draw(p, view, wf, row_top, chan_h, 9.5 * fs);
     }
 
+    // Station ticks across the allocation row and every station row, so a
+    // station is marked even where its callsign found no room; callsigns in
+    // their rows, stacked inwards from the channel row.
+    if stn_h > 0.0 {
+        let inner = base_h + n_digi as f32 * digi_h + chan_h;
+        let row_top = |r: usize| {
+            if flip {
+                base_top + inner + r as f32 * stn_row_h
+            } else {
+                base_top + base_h - inner - (r as f32 + 1.0) * stn_row_h
+            }
+        };
+        let (y0, y1) = if flip {
+            (base_top, base_top + inner + stn_h)
+        } else {
+            (base_top + base_h - inner - stn_h, base_top + base_h)
+        };
+        for m in &stn_marks {
+            p.vline(
+                m.x,
+                eframe::egui::Rangef::new(y0, y1),
+                Stroke::new(
+                    1.5,
+                    Color32::from_rgba_unmultiplied(m.color.r(), m.color.g(), m.color.b(), 220),
+                ),
+            );
+        }
+        for m in &stn_marks {
+            let Some(r) = m.row else { continue };
+            let top = row_top(r);
+            outlined_text(p, pos2(m.x, top + stn_row_h * 0.5), m.call, 9.5 * fs);
+        }
+    }
+
     // Border along the strip's inner edge.
     p.hline(
         wf.x_range(),
@@ -522,6 +762,19 @@ pub fn overlay(p: &Painter, view: &ViewState, wf: &Rect, panel_below: bool) -> f
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Proves: the station table is sorted, inside VLF/LF, and has no two
+    /// entries on one frequency — the layout walks it in order and would
+    /// stack a duplicate's callsign over its twin.
+    #[test]
+    fn the_station_table_is_ordered_and_in_band() {
+        for w in STATIONS.windows(2) {
+            assert!(w[0].khz < w[1].khz, "{} then {}", w[0].khz, w[1].khz);
+        }
+        for s in STATIONS {
+            assert!((3.0..=300.0).contains(&s.khz), "{} at {}", s.call, s.khz);
+        }
+    }
 
     /// Proves: the allocation row of the full-band strip sits in its bottom
     /// 7 pt and inside it left to right, whatever the receiver's span — a
