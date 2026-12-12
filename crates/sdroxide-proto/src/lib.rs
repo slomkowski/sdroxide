@@ -1830,7 +1830,13 @@ use sdroxide_types::{
 /// v234 (local qo100 build): [`sdroxide_types::Backend`] gains `SoundCard`, the
 /// computer's sound card as a direct-sampling (real, 0…fs/2) receiver for
 /// VLF/LF, and [`sdroxide_types::RadioConfig`] gains `soundcard`, appended.
-pub const PROTO_VERSION: u16 = 234;
+///
+/// v235 (local qo100 build): [`sdroxide_types::SoundCardConfig`] gains
+/// `decim` (2, 4 or 8), appended.
+///
+/// v236 (local qo100 build): the band plan carries a `stations` list (VLF/LF
+/// transmitters for the waterfall), appended to its file/wire form.
+pub const PROTO_VERSION: u16 = 236;
 const VERSION_BYTE: u8 = 0x13;
 
 #[derive(Debug, thiserror::Error)]

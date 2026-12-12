@@ -13,7 +13,7 @@
 //! be worse than no strip.
 
 use eframe::egui::{Color32, FontId, Painter, Rect, Stroke, pos2};
-use sdroxide_types::{Band, BandplanKind as Kind, Region, SegmentKind};
+use sdroxide_types::{Band, BandplanKind as Kind, Region, SegmentKind, StationKind};
 
 use crate::theme;
 use crate::view::ViewState;
@@ -344,102 +344,23 @@ fn stack_digi(lo: f64, hi: f64, region: Region) -> Vec<Vec<DigiSeg>> {
 // with its callsign over it, the callsigns packed into as few rows as keep them
 // from overlapping.
 
-/// What a station is for, which decides its colour.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum StnKind {
-    /// Naval / submarine broadcast (MSK, FSK, CW).
-    Navy,
-    /// Standard frequency and time signal.
-    Time,
-    /// Radionavigation (Alpha).
-    Nav,
-    /// Utility: radio teleswitching, weather RTTY.
-    Util,
-    /// SAQ Grimeton, on the air only on its anniversary days.
-    Heritage,
-}
-
 const C_STN_NAVY: Color32 = Color32::from_rgb(0x5B, 0x9B, 0xF0);
 const C_STN_TIME: Color32 = Color32::from_rgb(0x5C, 0xD6, 0x6B);
 const C_STN_NAV: Color32 = Color32::from_rgb(0xB4, 0x8E, 0xF9);
 const C_STN_UTIL: Color32 = Color32::from_rgb(0xF2, 0xC2, 0x4B);
 const C_STN_HERITAGE: Color32 = Color32::from_rgb(0xF0, 0x5A, 0x9C);
 
-impl StnKind {
-    fn color(self) -> Color32 {
-        match self {
-            StnKind::Navy => C_STN_NAVY,
-            StnKind::Time => C_STN_TIME,
-            StnKind::Nav => C_STN_NAV,
-            StnKind::Util => C_STN_UTIL,
-            StnKind::Heritage => C_STN_HERITAGE,
-        }
+/// The tick colour for what a station is for. The stations themselves are
+/// the `stations` list of `bandplan.json`.
+fn stn_color(kind: StationKind) -> Color32 {
+    match kind {
+        StationKind::Navy => C_STN_NAVY,
+        StationKind::Time => C_STN_TIME,
+        StationKind::Nav => C_STN_NAV,
+        StationKind::Util => C_STN_UTIL,
+        StationKind::Heritage => C_STN_HERITAGE,
     }
 }
-
-/// One VLF/LF station: carrier in kHz, callsign, and what it is.
-struct Stn {
-    khz: f64,
-    call: &'static str,
-    kind: StnKind,
-}
-
-const fn st(khz: f64, call: &'static str, kind: StnKind) -> Stn {
-    Stn { khz, call, kind }
-}
-
-/// The VLF/LF stations receivable in Europe, low first.
-///
-/// From the operational table of Wikipedia's "List of VLF transmitters"
-/// (revision of June 2026), keeping the transmitters within reach of a
-/// European receiver and leaving out the Pacific, Indian, Chinese and American
-/// sites other than NAA. The four LF utility stations (DCF49, HGA22, DCF39,
-/// DDH47) and Beta's other channels are added from general knowledge. Schedules
-/// change and some of these are off for months at a time, so a tick here says
-/// where to look, not that something is there.
-const STATIONS: &[Stn] = &[
-    st(11.905, "Alpha", StnKind::Nav),
-    st(12.649, "Alpha", StnKind::Nav),
-    st(15.1, "HWU", StnKind::Navy),
-    st(16.4, "JXN", StnKind::Navy),
-    st(16.9, "FTA2", StnKind::Navy),
-    st(17.2, "SAQ", StnKind::Heritage),
-    st(18.1, "RDL", StnKind::Navy),
-    st(18.3, "HWU", StnKind::Navy),
-    st(19.58, "GQD", StnKind::Navy),
-    st(20.27, "ICV", StnKind::Navy),
-    st(20.5, "RJH", StnKind::Time),
-    st(20.76, "ICV", StnKind::Navy),
-    st(20.9, "FTA2", StnKind::Navy),
-    st(21.75, "HWU", StnKind::Navy),
-    st(22.1, "GQD/GVT", StnKind::Navy),
-    st(23.0, "RJH", StnKind::Time),
-    st(23.4, "DHO38", StnKind::Navy),
-    st(24.0, "NAA", StnKind::Navy),
-    st(25.0, "RJH", StnKind::Time),
-    st(25.1, "RJH", StnKind::Time),
-    st(25.5, "RJH", StnKind::Time),
-    st(26.7, "TBB", StnKind::Navy),
-    st(29.7, "DG2", StnKind::Navy),
-    st(37.5, "TFK", StnKind::Navy),
-    st(40.4, "SRC", StnKind::Navy),
-    st(42.5, "SAS2", StnKind::Navy),
-    st(45.9, "NSY", StnKind::Navy),
-    st(49.0, "SXA", StnKind::Navy),
-    st(51.25, "Ruiselede", StnKind::Navy),
-    st(57.7, "LBH", StnKind::Navy),
-    st(60.0, "MSF", StnKind::Time),
-    st(62.6, "FUE/FUG", StnKind::Navy),
-    st(65.25, "Roma", StnKind::Navy),
-    st(65.8, "FUE", StnKind::Navy),
-    st(66.666, "RBU", StnKind::Time),
-    st(77.5, "DCF77", StnKind::Time),
-    st(129.1, "DCF49", StnKind::Util),
-    st(135.43, "HGA22", StnKind::Util),
-    st(139.0, "DCF39", StnKind::Util),
-    st(145.0, "REN", StnKind::Navy),
-    st(147.3, "DDH47", StnKind::Util),
-];
 
 /// Above this view span the station row stands aside: it is for a VLF/LF
 /// receiver's own span, not for the whole of HF, where it would be a smear of
@@ -469,8 +390,8 @@ fn est_label_w(call: &str, font: f32) -> f32 {
 fn layout_stations(view: &ViewState, wf: &Rect, font: f32) -> (Vec<StnMark>, usize) {
     let mut marks = Vec::new();
     let mut row_end: Vec<f32> = Vec::new();
-    for stn in STATIONS {
-        let hz = stn.khz * 1000.0;
+    for stn in sdroxide_types::band_plan().stations() {
+        let hz = stn.hz;
         if hz < view.view_lo_hz || hz > view.view_hi_hz {
             continue;
         }
@@ -488,7 +409,7 @@ fn layout_stations(view: &ViewState, wf: &Rect, font: f32) -> (Vec<StnMark>, usi
         if let Some(i) = row {
             row_end[i] = r;
         }
-        marks.push(StnMark { x, call: stn.call, color: stn.kind.color(), row });
+        marks.push(StnMark { x, call: stn.call, color: stn_color(stn.kind), row });
     }
     let rows = row_end.len();
     (marks, rows)
@@ -762,19 +683,6 @@ pub fn overlay(p: &Painter, view: &ViewState, wf: &Rect, panel_below: bool) -> f
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// Proves: the station table is sorted, inside VLF/LF, and has no two
-    /// entries on one frequency — the layout walks it in order and would
-    /// stack a duplicate's callsign over its twin.
-    #[test]
-    fn the_station_table_is_ordered_and_in_band() {
-        for w in STATIONS.windows(2) {
-            assert!(w[0].khz < w[1].khz, "{} then {}", w[0].khz, w[1].khz);
-        }
-        for s in STATIONS {
-            assert!((3.0..=300.0).contains(&s.khz), "{} at {}", s.call, s.khz);
-        }
-    }
 
     /// Proves: the allocation row of the full-band strip sits in its bottom
     /// 7 pt and inside it left to right, whatever the receiver's span — a
