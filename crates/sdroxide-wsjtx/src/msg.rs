@@ -202,7 +202,10 @@ pub fn qso_logged(id: &str, q: &QsoRecord) -> Vec<u8> {
     datetime_(&mut out, q.end_utc);
     str_(&mut out, &q.call);
     str_(&mut out, q.grid.as_deref().unwrap_or(""));
-    u64_(&mut out, q.freq_hz.max(0.0) as u64);
+    // The protocol's field is the transmit frequency: a satellite contact's
+    // uplink, not the downlink it was heard on.
+    let tx_hz = if q.tx_freq_hz > 0.0 { q.tx_freq_hz } else { q.freq_hz };
+    u64_(&mut out, tx_hz.max(0.0) as u64);
     str_(&mut out, &q.mode);
     str_(&mut out, &report(q.rst_sent));
     str_(&mut out, &report(q.rst_rcvd));
@@ -215,7 +218,7 @@ pub fn qso_logged(id: &str, q: &QsoRecord) -> Vec<u8> {
     str_(&mut out, &q.my_grid);
     str_(&mut out, &q.stx_string);
     str_(&mut out, &q.srx_string);
-    str_(&mut out, ""); // ADIF propagation mode
+    str_(&mut out, &q.prop_mode); // ADIF propagation mode
     out
 }
 

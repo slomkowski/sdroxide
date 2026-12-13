@@ -81,6 +81,27 @@ impl SatUplink {
         };
         up.clamp(self.up_lo_hz, self.up_hi_hz)
     }
+
+    /// The uplink a contact heard on `f_down_hz` was worked on, for the log —
+    /// or `None` when that frequency is not in the downlink at all, so the
+    /// contact did not go through this satellite.
+    ///
+    /// Unlike [`Self::uplink_for`] this does not clamp: a log should say
+    /// where the signal was, not where the transmitter would have been
+    /// allowed to go. A few kilohertz either side of the published passband
+    /// still count (passbands are published rounded, and an FM repeater's is
+    /// a single point).
+    pub fn logged_uplink(&self, f_down_hz: f64) -> Option<f64> {
+        const SLACK_HZ: f64 = 25_000.0;
+        if f_down_hz < self.down_lo_hz - SLACK_HZ || f_down_hz > self.down_hi_hz + SLACK_HZ {
+            return None;
+        }
+        if self.down_hi_hz - self.down_lo_hz < 1.0 {
+            return Some(self.up_lo_hz);
+        }
+        let off = f_down_hz - self.down_lo_hz;
+        Some(if self.inverting { self.up_hi_hz - off } else { self.up_lo_hz + off })
+    }
 }
 
 /// Everything the engine needs to start (or re-shape) a satellite lock.
@@ -175,6 +196,24 @@ pub struct SatTrackStatus {
 mod tests {
     use super::*;
     use crate::{Passband, SatLink};
+
+    #[test]
+    fn a_logged_uplink_follows_the_downlink_unclamped() {
+        let qo100 = SatUplink {
+            up_lo_hz: 2_400_000_000.0,
+            up_hi_hz: 2_400_500_000.0,
+            down_lo_hz: 10_489_500_000.0,
+            down_hi_hz: 10_490_000_000.0,
+            inverting: false,
+        };
+        assert_eq!(qo100.logged_uplink(10_489_541_500.0), Some(2_400_041_500.0));
+        // Just under the published edge is still the satellite...
+        assert_eq!(qo100.logged_uplink(10_489_499_000.0), Some(2_399_999_000.0));
+        // ...a terrestrial 3 cm contact is not.
+        assert_eq!(qo100.logged_uplink(10_368_100_000.0), None);
+        let inv = SatUplink { inverting: true, ..qo100 };
+        assert_eq!(inv.logged_uplink(10_489_600_000.0), Some(2_400_400_000.0));
+    }
 
     /// RS-44's inverting transponder, from the published passbands: the low
     /// end of the downlink comes from the high end of the uplink.

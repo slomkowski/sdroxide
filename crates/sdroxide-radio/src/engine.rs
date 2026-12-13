@@ -7867,6 +7867,8 @@ impl Engine {
                             self.push_contest_serial();
                         }
                     }
+                    let mut r = r;
+                    self.tag_satellite_qso(&mut r);
                     if let Some(w) = &self.wsjtx {
                         w.qso_logged(&r);
                     }
@@ -10684,11 +10686,14 @@ impl Engine {
                 self.sync_adsb_home();
                 self.emit_digi_status();
             }
-            LogQso(rec) => {
+            LogQso(mut rec) => {
                 // The same two datagrams the sequencer's own contacts go out
                 // as — a hand-entered SSB or CW contact is a contact, and a
                 // logger told about one kind and not the other is a logger with
                 // half a log (issue #341).
+                if rec.prop_mode.is_empty() {
+                    self.tag_satellite_qso(&mut rec);
+                }
                 if let Some(w) = &self.wsjtx {
                     w.qso_logged(&rec);
                 }
@@ -14848,6 +14853,16 @@ impl Engine {
 
     /// Release the lock: take the corrections out of the signal path and say
     /// so, symmetric with the status stream a live lock produces.
+    /// Mark a contact as worked through the locked satellite when it was
+    /// heard on that satellite's downlink: the uplink goes in as the transmit
+    /// frequency, with PROP_MODE / SAT_NAME / SAT_MODE — what LoTW needs to
+    /// credit a satellite contact at all.
+    fn tag_satellite_qso(&self, r: &mut sdroxide_types::QsoRecord) {
+        let Some(lock) = self.sat_lock.as_ref() else { return };
+        let Some(up) = lock.cfg.uplink.and_then(|u| u.logged_uplink(r.freq_hz)) else { return };
+        r.set_satellite(&lock.cfg.name, up.round());
+    }
+
     fn stop_sat_lock(&mut self) {
         if self.sat_lock.take().is_none() {
             return;

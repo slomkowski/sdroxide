@@ -1858,7 +1858,12 @@ use sdroxide_types::{
 /// the whole state out of step.
 ///
 /// v240: `RelayChannel` gains opt-in `band_routed` selection for on-air roles.
-pub const PROTO_VERSION: u16 = 240;
+///
+/// v241: [`sdroxide_types::QsoRecord`] gains `tx_freq_hz`, `prop_mode`,
+/// `sat_name` and `sat_mode` (satellite contacts) at its tail. The record
+/// rides `RadioEvent::Ft8QsoLogged` and `Command::LogQso`, so a v240 peer
+/// reads it out of step.
+pub const PROTO_VERSION: u16 = 241;
 const VERSION_BYTE: u8 = 0x13;
 
 #[derive(Debug, thiserror::Error)]
