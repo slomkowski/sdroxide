@@ -1205,12 +1205,81 @@ pub struct QsoRecord {
     /// [`Self::hamqth_sent`] gives.
     #[serde(default)]
     pub wavelog_origin: u32,
+    /// The frequency we transmitted on, when it is not [`Self::freq_hz`]:
+    /// the uplink of a satellite contact. 0 means the contact was simplex.
+    /// `freq_hz` and `band` stay what we heard the DX on, so a satellite
+    /// contact still sorts, filters and dupe-checks on the band the operator
+    /// sees it on; the ADIF export swaps the two into the FREQ / FREQ_RX pair
+    /// the format and LoTW expect. Appended for the reason
+    /// [`Self::hamqth_sent`] gives.
+    #[serde(default)]
+    pub tx_freq_hz: f64,
+    /// ADIF PROP_MODE: `SAT` for a contact through a satellite, empty for
+    /// anything else. Appended for the reason [`Self::hamqth_sent`] gives.
+    #[serde(default)]
+    pub prop_mode: String,
+    /// ADIF SAT_NAME (`QO-100`, `AO-91`, …), set with `prop_mode` = `SAT`.
+    #[serde(default)]
+    pub sat_name: String,
+    /// ADIF SAT_MODE, the uplink and downlink band letters (`SX`, `VU`, …).
+    #[serde(default)]
+    pub sat_mode: String,
 }
 
 impl QsoRecord {
     /// True when any confirmation (LoTW, eQSL, or paper card) has been received.
     pub fn is_confirmed(&self) -> bool {
         self.lotw_rcvd || self.eqsl_rcvd || self.qsl_rcvd
+    }
+
+    /// Mark this as a contact through a satellite: `freq_hz` is the downlink
+    /// we heard on, `uplink_hz` the frequency we transmitted on.
+    pub fn set_satellite(&mut self, name: &str, uplink_hz: f64) {
+        self.prop_mode = "SAT".into();
+        self.sat_name = name.trim().to_string();
+        self.tx_freq_hz = uplink_hz;
+        self.sat_mode = match (sat_band_letter(uplink_hz), sat_band_letter(self.freq_hz)) {
+            (Some(u), Some(d)) => format!("{u}{d}"),
+            _ => String::new(),
+        };
+    }
+}
+
+/// The letter amateur satellite modes name a band by (`SX` = 13 cm up, 3 cm
+/// down, which is QO-100's narrowband transponder). `None` outside the bands
+/// that have one.
+pub fn sat_band_letter(hz: f64) -> Option<char> {
+    let mhz = hz / 1e6;
+    Some(match mhz {
+        m if (21.0..21.5).contains(&m) => 'H',
+        m if (28.0..29.7).contains(&m) => 'A',
+        m if (144.0..148.0).contains(&m) => 'V',
+        m if (420.0..450.0).contains(&m) => 'U',
+        m if (1240.0..1300.0).contains(&m) => 'L',
+        m if (2300.0..2450.0).contains(&m) => 'S',
+        m if (3300.0..3500.0).contains(&m) => 'S',
+        m if (5650.0..5925.0).contains(&m) => 'C',
+        m if (10000.0..10500.0).contains(&m) => 'X',
+        m if (24000.0..24250.0).contains(&m) => 'K',
+        _ => return None,
+    })
+}
+
+/// The ADIF MODE a mode name is filed under when the name itself is only a
+/// SUBMODE in the ADIF enumeration: FT4 is MFSK/FT4, PSK31 is PSK/PSK31.
+/// `None` for a name that is a MODE in its own right (FT8, CW, SSB, …).
+pub fn adif_umbrella_mode(mode: &str) -> Option<&'static str> {
+    let m = mode.trim().to_ascii_uppercase();
+    match m.as_str() {
+        "FT4" | "FT2" | "FST4" | "FST4W" | "JS8" | "Q65" | "FSQCALL" | "JTMS" => Some("MFSK"),
+        _ if m.starts_with("MFSK") && m.len() > 4 => Some("MFSK"),
+        _ if ["PSK", "BPSK", "QPSK", "8PSK"]
+            .iter()
+            .any(|p| m.strip_prefix(p).is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()))) =>
+        {
+            Some("PSK")
+        }
+        _ => None,
     }
 }
 
@@ -3577,9 +3646,25 @@ pub fn qso_to_adif_record(r: &QsoRecord) -> String {
     out.push_str(&adif_field("QSO_DATE", &date));
     out.push_str(&adif_field("TIME_ON", &time));
     out.push_str(&adif_field("TIME_OFF", &time_off));
-    out.push_str(&adif_field("BAND", &r.band));
-    out.push_str(&adif_field("MODE", &r.mode));
-    out.push_str(&adif_field("FREQ", &format!("{:.6}", r.freq_hz / 1e6)));
+    // ADIF's FREQ and BAND are the transmit side, and FREQ_RX / BAND_RX the
+    // receive side when they differ — a satellite contact, where LoTW matches
+    // on the uplink band.
+    if r.tx_freq_hz > 0.0 {
+        out.push_str(&adif_field("BAND", adif_band(r.tx_freq_hz)));
+        out.push_str(&adif_field("FREQ", &format!("{:.6}", r.tx_freq_hz / 1e6)));
+        out.push_str(&adif_field("BAND_RX", &r.band));
+        out.push_str(&adif_field("FREQ_RX", &format!("{:.6}", r.freq_hz / 1e6)));
+    } else {
+        out.push_str(&adif_field("BAND", &r.band));
+        out.push_str(&adif_field("FREQ", &format!("{:.6}", r.freq_hz / 1e6)));
+    }
+    match adif_umbrella_mode(&r.mode) {
+        Some(umbrella) => {
+            out.push_str(&adif_field("MODE", umbrella));
+            out.push_str(&adif_field("SUBMODE", &r.mode));
+        }
+        None => out.push_str(&adif_field("MODE", &r.mode)),
+    }
     if let Some(g) = &r.grid {
         out.push_str(&adif_field("GRIDSQUARE", g));
     }
@@ -3638,6 +3723,9 @@ pub fn qso_to_adif_record(r: &QsoRecord) -> String {
         out.push_str(&adif_field("MY_ITU_ZONE", &v.to_string()));
     }
     opt_str(&mut out, "QSL_VIA", &r.qsl_via);
+    opt_str(&mut out, "PROP_MODE", &r.prop_mode);
+    opt_str(&mut out, "SAT_NAME", &r.sat_name);
+    opt_str(&mut out, "SAT_MODE", &r.sat_mode);
     let yn = |out: &mut String, name: &str, v: bool| {
         if v {
             out.push_str(&adif_field(name, "Y"));
@@ -3823,14 +3911,30 @@ fn record_from_fields(fields: &[(String, String)]) -> QsoRecord {
     // umbrella, which is how Wavelog, LoTW and most loggers export them. The
     // submode is the name an operator knows the mode by, and the one sdroxide
     // logs its own contacts under.
-    if r.mode == "MFSK"
-        && let Some(sub) = get("SUBMODE").filter(|s| !s.is_empty())
+    if let Some(sub) = get("SUBMODE").filter(|s| !s.is_empty())
+        && adif_umbrella_mode(&sub).is_some_and(|u| u == r.mode)
     {
         r.mode = sub.to_ascii_uppercase();
     }
     r.band = get("BAND").map(|b| b.to_ascii_lowercase()).unwrap_or_else(|| {
         if r.freq_hz > 0.0 { adif_band(r.freq_hz).to_string() } else { String::new() }
     });
+    // A contact with a separate receive frequency (a satellite's downlink) is
+    // held the way sdroxide logs its own: `freq_hz` / `band` what was heard,
+    // `tx_freq_hz` what was sent.
+    if let Some(rx) = get("FREQ_RX").and_then(|s| s.parse::<f64>().ok()).filter(|f| *f > 0.0)
+        && (rx * 1e6 - r.freq_hz).abs() > 1.0
+    {
+        r.tx_freq_hz = r.freq_hz;
+        r.freq_hz = rx * 1e6;
+        r.band = get("BAND_RX")
+            .filter(|b| !b.is_empty())
+            .map(|b| b.to_ascii_lowercase())
+            .unwrap_or_else(|| adif_band(r.freq_hz).to_string());
+    }
+    r.prop_mode = get("PROP_MODE").unwrap_or_default().to_ascii_uppercase();
+    r.sat_name = get("SAT_NAME").unwrap_or_default();
+    r.sat_mode = get("SAT_MODE").unwrap_or_default();
     let date = get("QSO_DATE").unwrap_or_default();
     let time_on = get("TIME_ON").unwrap_or_default();
     r.start_utc = parse_adif_datetime(&date, &time_on);
@@ -4529,6 +4633,61 @@ mod tests {
         assert_eq!(back[0].name, "Владимир");
         assert_eq!(back[0].qth, "Москва");
         assert_eq!(back[0].country, "Ålesund");
+    }
+
+    #[test]
+    fn submodes_export_under_their_adif_mode() {
+        let rec = |mode: &str| QsoRecord {
+            call: "EA1AB".into(),
+            mode: mode.into(),
+            freq_hz: 14_080_000.0,
+            band: "20m".into(),
+            ..QsoRecord::default()
+        };
+        let ft4 = qso_to_adif_record(&rec("FT4"));
+        assert!(ft4.contains("<MODE:4>MFSK<SUBMODE:3>FT4"), "{ft4}");
+        let ft2 = qso_to_adif_record(&rec("FT2"));
+        assert!(ft2.contains("<MODE:4>MFSK<SUBMODE:3>FT2"), "{ft2}");
+        let psk = qso_to_adif_record(&rec("BPSK31"));
+        assert!(psk.contains("<MODE:3>PSK<SUBMODE:6>BPSK31"), "{psk}");
+        let ft8 = qso_to_adif_record(&rec("FT8"));
+        assert!(ft8.contains("<MODE:3>FT8") && !ft8.contains("SUBMODE"), "{ft8}");
+        // ...and read back as the name sdroxide logs them under.
+        for m in ["FT4", "FT2", "BPSK31", "FT8", "MFSK16"] {
+            let back = adif_to_qso_log(&qso_to_adif_record(&rec(m)));
+            assert_eq!(back[0].mode, m);
+        }
+    }
+
+    #[test]
+    fn a_satellite_contact_exports_uplink_and_downlink() {
+        let mut rec = QsoRecord {
+            call: "DL7MDX".into(),
+            mode: "FT8".into(),
+            freq_hz: 10_489_541_500.0,
+            band: "3cm".into(),
+            ..QsoRecord::default()
+        };
+        rec.set_satellite("QO-100", 2_400_041_500.0);
+        assert_eq!((rec.prop_mode.as_str(), rec.sat_mode.as_str()), ("SAT", "SX"));
+        let adif = qso_to_adif_record(&rec);
+        for want in [
+            "<BAND:4>13cm",
+            "<FREQ:11>2400.041500",
+            "<BAND_RX:3>3cm",
+            "<FREQ_RX:12>10489.541500",
+            "<PROP_MODE:3>SAT",
+            "<SAT_NAME:6>QO-100",
+            "<SAT_MODE:2>SX",
+        ] {
+            assert!(adif.contains(want), "{want} missing from {adif}");
+        }
+        // The import puts it back the way it was logged: heard on 3 cm.
+        let back = &adif_to_qso_log(&adif)[0];
+        assert_eq!(back.band, "3cm");
+        assert!((back.freq_hz - rec.freq_hz).abs() < 1.0);
+        assert!((back.tx_freq_hz - rec.tx_freq_hz).abs() < 1.0);
+        assert_eq!((back.prop_mode.as_str(), back.sat_name.as_str()), ("SAT", "QO-100"));
     }
 
     #[test]
