@@ -19,6 +19,10 @@ const CONFIRM_S: i64 = 300;
 /// the operator picks by hand opens. Long enough to cover a station calling
 /// while we were busy elsewhere, short enough never to speak for a stale one.
 const RECENT_CALL_S: i64 = 300;
+/// How long a locator heard from a station stands in for one it did not send
+/// during the contact. A station does not move in an hour; a portable one may
+/// by the next day.
+const HEARD_GRID_S: i64 = 3600;
 
 /// The payload half of a message (`<to> <from> PAYLOAD`).
 #[derive(Debug, Clone, PartialEq)]
@@ -228,6 +232,12 @@ pub struct QsoMachine {
     /// who called us with a report wants our R+report back, and opening with
     /// our grid would ask again for the report they already sent.
     called_us: std::collections::HashMap<String, (i64, Payload)>,
+    /// The last locator each station was heard sending, and when — to anyone,
+    /// not just to us. A station that answers our CQ with a report rather
+    /// than its grid has usually sent that grid in its own CQ a few minutes
+    /// earlier, and a log entry without it is one the map, the distance and
+    /// the grid awards all lose.
+    heard_grids: std::collections::HashMap<String, (i64, String)>,
 }
 
 impl QsoMachine {
@@ -258,6 +268,7 @@ impl QsoMachine {
             qsy_hz: None,
             queue: std::collections::VecDeque::new(),
             called_us: std::collections::HashMap::new(),
+            heard_grids: std::collections::HashMap::new(),
         }
     }
 
@@ -578,6 +589,7 @@ impl QsoMachine {
     /// the DX. Returns true if the state changed.
     pub fn on_rx(&mut self, decodes: &[Decode], now_utc: i64) -> bool {
         let my_call = self.cfg.my_call.clone();
+        self.note_heard_grids(decodes, now_utc);
         if my_call.is_empty() {
             return false;
         }
@@ -1228,10 +1240,35 @@ impl QsoMachine {
         }
     }
 
+    /// Remember the locator each sender put at the end of its message — a CQ
+    /// (`CQ DX K1ABC FN42`) or an opening call (`G4XYZ K1ABC FN42`). `RR73`
+    /// has the shape of a locator and is not one.
+    fn note_heard_grids(&mut self, decodes: &[Decode], now_utc: i64) {
+        for d in decodes {
+            let Some(from) = d.from.as_deref().filter(|f| !f.is_empty()) else { continue };
+            let grid = d.grid.clone().filter(|g| g.len() >= 4).or_else(|| {
+                let last = d.message.split_whitespace().last()?;
+                (is_grid(last) && last != "RR73").then(|| last.to_string())
+            });
+            if let Some(g) = grid {
+                self.heard_grids.insert(from.to_ascii_uppercase(), (now_utc, g));
+            }
+        }
+        self.heard_grids.retain(|_, (t, _)| now_utc - *t <= HEARD_GRID_S);
+    }
+
     /// Take a completed QSO record for logging (fields freq_hz/band still 0).
     /// Call until it returns `None` — a Fox can finish several at once.
+    ///
+    /// A contact that never carried the DX's locator gets the one they were
+    /// last heard sending, if any.
     pub fn take_completed(&mut self) -> Option<QsoRecord> {
-        self.completed.pop_front()
+        let mut rec = self.completed.pop_front()?;
+        if rec.grid.is_none() {
+            rec.grid =
+                self.heard_grids.get(&rec.call.to_ascii_uppercase()).map(|(_, g)| g.clone());
+        }
+        Some(rec)
     }
 
     pub fn status(&self, transmitting: bool) -> DigiStatus {
@@ -1320,6 +1357,24 @@ mod tests {
             contest_serial: 3,
             ..Default::default()
         }
+    }
+
+    /// A station that answers our CQ with a report, skipping its grid, is
+    /// logged with the grid it was heard sending in its own CQ earlier.
+    #[test]
+    fn a_contact_without_a_grid_takes_the_one_heard_earlier() {
+        let mut q = QsoMachine::new(Mode::Ft8, cfg());
+        q.on_rx(&[decode("CQ K1XYZ FN31"), decode("W2AAA K3BBB RR73")], 15);
+        q.call_cq();
+        assert!(q.on_rx(&[decode("AB1CD K1XYZ -05")], 115));
+        q.note_tx_sent(130);
+        assert!(q.on_rx(&[decode("AB1CD K1XYZ RR73")], 145));
+        q.note_tx_sent(160);
+        let rec = q.take_completed().expect("logged");
+        assert_eq!(rec.call, "K1XYZ");
+        assert_eq!(rec.grid.as_deref(), Some("FN31"));
+        // RR73 is not a locator.
+        assert!(!q.heard_grids.contains_key("K3BBB"));
     }
 
     /// The exchange from WSJT-X's own `messages.txt`, run through the
