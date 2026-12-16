@@ -85,98 +85,6 @@ impl RegionPlan {
     }
 }
 
-/// What a VLF/LF station is for, which decides the colour of its tick.
-///
-/// Serialised by name in the file and by index on the wire: append, never
-/// insert.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum StationKind {
-    /// Naval / submarine broadcast (MSK, FSK, CW).
-    Navy,
-    /// Standard frequency and time signal.
-    Time,
-    /// Radionavigation (Alpha).
-    Nav,
-    /// Utility: radio teleswitching, weather RTTY.
-    Util,
-    /// SAQ Grimeton, on the air only on its anniversary days.
-    Heritage,
-}
-
-/// One VLF/LF station drawn as a tick on the waterfall: carrier in Hz,
-/// callsign, and what it is. `Copy`, with the callsign interned like a
-/// segment label, so the lookups can keep handing out `&'static` slices.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Station {
-    pub hz: f64,
-    pub call: &'static str,
-    pub kind: StationKind,
-}
-
-/// The VLF/LF stations receivable in Europe, low first, in kHz — the seed for
-/// the `stations` list of `bandplan.json`.
-///
-/// From the operational table of Wikipedia's "List of VLF transmitters"
-/// (revision of June 2026), keeping the transmitters within reach of a
-/// European receiver and leaving out the Pacific, Indian, Chinese and American
-/// sites other than NAA. The four LF utility stations (DCF49, HGA22, DCF39,
-/// DDH47) and Beta's other channels are added from general knowledge. Schedules
-/// change and some of these are off for months at a time, so a tick says where
-/// to look, not that something is there.
-const DEFAULT_STATIONS: &[(f64, &str, StationKind)] = {
-    use StationKind::*;
-    &[
-        (11.905, "Alpha", Nav),
-        (12.649, "Alpha", Nav),
-        (15.1, "HWU", Navy),
-        (16.4, "JXN", Navy),
-        (16.9, "FTA2", Navy),
-        (17.2, "SAQ", Heritage),
-        (18.1, "RDL", Navy),
-        (18.3, "HWU", Navy),
-        (19.58, "GQD", Navy),
-        (20.27, "ICV", Navy),
-        (20.5, "RJH", Time),
-        (20.76, "ICV", Navy),
-        (20.9, "FTA2", Navy),
-        (21.75, "HWU", Navy),
-        (22.1, "GQD/GVT", Navy),
-        (23.0, "RJH", Time),
-        (23.4, "DHO38", Navy),
-        (24.0, "NAA", Navy),
-        (25.0, "RJH", Time),
-        (25.1, "RJH", Time),
-        (25.5, "RJH", Time),
-        (26.7, "TBB", Navy),
-        (29.7, "DG2", Navy),
-        (37.5, "TFK", Navy),
-        (40.4, "SRC", Navy),
-        (42.5, "SAS2", Navy),
-        (45.9, "NSY", Navy),
-        (49.0, "SXA", Navy),
-        (51.25, "Ruiselede", Navy),
-        (57.7, "LBH", Navy),
-        (60.0, "MSF", Time),
-        (62.6, "FUE/FUG", Navy),
-        (65.25, "Roma", Navy),
-        (65.8, "FUE", Navy),
-        (66.666, "RBU", Time),
-        (77.5, "DCF77", Time),
-        (129.1, "DCF49", Util),
-        (135.43, "HGA22", Util),
-        (139.0, "DCF39", Util),
-        (145.0, "REN", Navy),
-        (147.3, "DDH47", Util),
-    ]
-};
-
-fn default_stations() -> Vec<Station> {
-    DEFAULT_STATIONS
-        .iter()
-        .map(|&(khz, call, kind)| Station { hz: khz_to_hz(khz), call, kind })
-        .collect()
-}
-
 /// The band plan for all three regions.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(try_from = "PlanFile", into = "PlanFile")]
@@ -184,9 +92,6 @@ pub struct BandPlan {
     r1: RegionPlan,
     r2: RegionPlan,
     r3: RegionPlan,
-    /// VLF/LF stations, ascending. Not per region: who can hear a VLF
-    /// transmitter is a matter of distance, not of IARU allocation.
-    stations: Vec<Station>,
     /// What was wrong with the file this was read from, in the operator's
     /// terms. Empty for the built-in tables.
     ///
@@ -211,14 +116,8 @@ impl BandPlan {
             r1: RegionPlan::iaru_default(Region::R1),
             r2: RegionPlan::iaru_default(Region::R2),
             r3: RegionPlan::iaru_default(Region::R3),
-            stations: default_stations(),
             problems: Vec::new(),
         }
-    }
-
-    /// The VLF/LF stations, ascending by frequency.
-    pub fn stations(&self) -> &[Station] {
-        &self.stations
     }
 
     pub fn region(&self, region: Region) -> &RegionPlan {
@@ -273,10 +172,7 @@ impl BandPlan {
 /// change and leak a plan on each one.
 impl PartialEq for BandPlan {
     fn eq(&self, other: &BandPlan) -> bool {
-        self.r1 == other.r1
-            && self.r2 == other.r2
-            && self.r3 == other.r3
-            && self.stations == other.stations
+        self.r1 == other.r1 && self.r2 == other.r2 && self.r3 == other.r3
     }
 }
 
@@ -308,25 +204,6 @@ fn mhz_to_hz(mhz: f64) -> f64 {
 
 fn hz_to_mhz(hz: f64) -> f64 {
     hz / 1e6
-}
-
-/// Stations are the one list in kilohertz: a VLF carrier at 0.0234 MHz is not
-/// how anyone has ever written it down. Rounded to the hertz like the rest.
-fn khz_to_hz(khz: f64) -> f64 {
-    (khz * 1e3).round()
-}
-
-fn hz_to_khz(hz: f64) -> f64 {
-    hz / 1e3
-}
-
-/// One VLF/LF station, in **kHz**.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-struct StationRow {
-    khz: f64,
-    call: String,
-    /// `Navy`, `Time`, `Nav`, `Util` or `Heritage`.
-    kind: StationKind,
 }
 
 /// One band's edges, in MHz.
@@ -398,10 +275,6 @@ struct PlanFile {
     region1: RegionFile,
     region2: RegionFile,
     region3: RegionFile,
-    /// The VLF/LF station ticks. `None` (no `stations` key at all, as in every
-    /// file written before the list existed) means the built-in list; an empty
-    /// list means none. Appended last for the wire format.
-    stations: Option<Vec<StationRow>>,
 }
 
 /// The self-documentation written into a freshly seeded file.
@@ -424,10 +297,6 @@ fn readme() -> Vec<String> {
          waterfall strip instead of the kind.",
         "psk_windows / rtty_windows: where the wideband skimmers listen. Narrow windows \
          cost less CPU than wide ones.",
-        "stations: the VLF/LF transmitters drawn as ticks with their callsign on a \
-         receiver below 400 kHz (a sound card, for instance). These are in kHz, not MHz. \
-         kind is Navy, Time, Nav, Util or Heritage, which sets the colour. Not per region. \
-         Leave the key out to get the built-in list; an empty list shows none.",
         "Which region applies is the IARU region setting on the General tab \
          (region in config.toml).",
         "Edit, save, then press RELOAD BAND PLAN on the General tab — no restart. Delete \
@@ -455,16 +324,6 @@ impl From<BandPlan> for PlanFile {
             region1: (&p.r1).into(),
             region2: (&p.r2).into(),
             region3: (&p.r3).into(),
-            stations: Some(
-                p.stations
-                    .iter()
-                    .map(|st| StationRow {
-                        khz: hz_to_khz(st.hz),
-                        call: st.call.to_owned(),
-                        kind: st.kind,
-                    })
-                    .collect(),
-            ),
         }
     }
 }
@@ -571,33 +430,7 @@ impl TryFrom<PlanFile> for BandPlan {
                 plan.edges[i] = band.iaru_default_edges_in(region);
             }
         }
-        let stations = match &f.stations {
-            None => default_stations(),
-            Some(rows) => {
-                let mut v: Vec<Station> = rows
-                    .iter()
-                    .filter_map(|row| {
-                        let hz = khz_to_hz(row.khz);
-                        let call = row.call.trim();
-                        if !hz.is_finite() || hz < 0.0 || call.is_empty() {
-                            problems.push(format!(
-                                "station {:?} at {} kHz needs a frequency of 0 or more and a \
-                                 callsign. Row ignored.",
-                                row.call, row.khz
-                            ));
-                            return None;
-                        }
-                        let call = crate::band_segments::intern_label(call);
-                        Some(Station { hz, call, kind: row.kind })
-                    })
-                    .collect();
-                // Sorted here, like the segments, so a station can be added
-                // on any line.
-                v.sort_by(|a, b| a.hz.total_cmp(&b.hz));
-                v
-            }
-        };
-        Ok(BandPlan { r1, r2, r3, stations, problems })
+        Ok(BandPlan { r1, r2, r3, problems })
     }
 }
 
@@ -736,16 +569,16 @@ struct RowPerLine {
     /// written into it — so an empty list closes as `[]` rather than as a
     /// bracket alone on the next line.
     open: Vec<bool>,
-    /// The opening bracket of each open container, `[` or `{`.
-    kinds: Vec<u8>,
 }
 
 impl RowPerLine {
-    /// Inside a row: an object that is an element of an array — a region's
-    /// band, segment or window row, or a top-level station row. Its fields go
-    /// on one line; the array of rows still gets one row per line.
+    /// Four containers deep is inside a row: root object → region object → row
+    /// array → the row itself. Its fields go on one line; the array of rows
+    /// still gets one row per line.
+    const INLINE_FROM: usize = 4;
+
     fn inline(&self) -> bool {
-        self.kinds.windows(2).any(|w| w == [b'[', b'{'])
+        self.open.len() >= Self::INLINE_FROM
     }
 
     fn newline<W: ?Sized + std::io::Write>(&self, w: &mut W) -> std::io::Result<()> {
@@ -758,7 +591,6 @@ impl RowPerLine {
 
     fn begin<W: ?Sized + std::io::Write>(&mut self, w: &mut W, open: &[u8]) -> std::io::Result<()> {
         self.open.push(false);
-        self.kinds.push(open[0]);
         w.write_all(open)
     }
 
@@ -792,7 +624,6 @@ impl RowPerLine {
         // which is where that bracket belongs.
         let was_inline = self.inline();
         let had_content = self.open.pop().unwrap_or(false);
-        self.kinds.pop();
         if had_content && !was_inline {
             self.newline(w)?;
         }
@@ -946,49 +777,6 @@ mod tests {
         noisy.problems.push("something was dropped".into());
         assert_eq!(clean, noisy);
         assert!(noisy.is_default());
-    }
-
-    /// The built-in station list is sorted, inside VLF/LF, and has no two
-    /// entries on one frequency — the waterfall lays callsigns out in order
-    /// and would stack a duplicate's over its twin.
-    #[test]
-    fn the_default_stations_are_ordered_and_in_band() {
-        let st = BandPlan::iaru_defaults().stations().to_vec();
-        assert!(!st.is_empty());
-        for w in st.windows(2) {
-            assert!(w[0].hz < w[1].hz, "{} then {}", w[0].hz, w[1].hz);
-        }
-        for s in &st {
-            assert!((3_000.0..=300_000.0).contains(&s.hz), "{} at {}", s.call, s.hz);
-        }
-    }
-
-    /// A file from before the list existed has no `stations` key and gets the
-    /// built-in list; one that says `[]` gets none; and the list is written in
-    /// kHz, sorted on the way in, and survives a round trip.
-    #[test]
-    fn stations_are_kilohertz_defaulted_and_optional() {
-        let bands = r#"{"bands":[{"band":"M20","lo_mhz":14.0,"hi_mhz":14.35}]}"#;
-        let old = parse(&format!(r#"{{"region1":{bands},"region2":{bands},"region3":{bands}}}"#));
-        assert_eq!(old.stations(), BandPlan::iaru_defaults().stations());
-        let none = parse(&format!(
-            r#"{{"region1":{bands},"region2":{bands},"region3":{bands},"stations":[]}}"#
-        ));
-        assert!(none.stations().is_empty());
-        let mine = parse(&format!(
-            r#"{{"region1":{bands},"region2":{bands},"region3":{bands},"stations":[
-                {{"khz":77.5,"call":"DCF77","kind":"Time"}},
-                {{"khz":23.4,"call":"DHO38","kind":"Navy"}},
-                {{"khz":12.0,"call":"  ","kind":"Nav"}}]}}"#
-        ));
-        let st = mine.stations();
-        assert_eq!(st.len(), 2, "the row with no callsign is dropped");
-        assert_eq!((st[0].hz, st[0].call, st[0].kind), (23_400.0, "DHO38", StationKind::Navy));
-        assert_eq!(st[1].hz, 77_500.0);
-        assert_eq!(mine.problems().len(), 1);
-        let text = BandPlan::iaru_defaults().to_json_document();
-        assert!(text.contains(r#"{"khz": 23.4, "call": "DHO38", "kind": "Navy"}"#), "{text}");
-        assert!(text.contains("kHz"));
     }
 
     fn parse(json: &str) -> BandPlan {

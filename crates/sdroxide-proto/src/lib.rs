@@ -1866,9 +1866,8 @@ use sdroxide_types::{
 /// heard working someone else; [`sdroxide_types::Backend`] gains `SoundCard`
 /// (a direct-sampling sound-card receiver for VLF/LF) and
 /// [`sdroxide_types::RadioConfig`] gains `soundcard`
-/// ([`sdroxide_types::SoundCardConfig`], with `decim`), appended; and the band
-/// plan carries a `stations` list (VLF/LF transmitters), appended to its
-/// file/wire form; [`sdroxide_types::QsoRecord`] gains `tx_freq_hz`,
+/// ([`sdroxide_types::SoundCardConfig`], with `decim`), appended; and
+/// [`sdroxide_types::QsoRecord`] gains `tx_freq_hz`,
 /// `prop_mode`, `sat_name` and `sat_mode` (satellite contacts), appended.
 pub const PROTO_VERSION: u16 = 241;
 const VERSION_BYTE: u8 = 0x13;
